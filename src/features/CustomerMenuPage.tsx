@@ -1,0 +1,43 @@
+import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import { Tabs } from '../../components/ui/Tabs'
+import { Card } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
+import { Modal } from '../../components/ui/Modal'
+import { EmptyState } from '../../components/shared/States'
+import { ADDONS, MENU, ORDER_TYPES, SIZES, money, type CustomerCtx, type MenuItem } from './menuData'
+function ItemCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
+  return (<Card className="p-0"><div aria-hidden className="h-28 rounded-t-card bg-sand" /><div className="p-4">
+    <div className="flex items-start justify-between gap-2"><h3 className="text-2xl">{item.name}</h3><span className="text-sm">{money(item.price)}</span></div>
+    <p className="mt-1 text-sm text-taupe">{item.desc}</p>{item.tag && <p className="mt-2 text-xs text-terracotta">{item.tag}</p>}
+    <div className="mt-3"><Button variant="secondary" onClick={onOpen}>Customise</Button></div></div></Card>)
+}
+export function CustomerMenuPage() {
+  const { add, type, setType, query } = useOutletContext<CustomerCtx>()
+  const [item, setItem] = useState<MenuItem | null>(null)
+  const [size, setSize] = useState(0)
+  const [addons, setAddons] = useState<number[]>([])
+  const [qty, setQty] = useState(1)
+  const open = (i: MenuItem) => { setItem(i); setSize(0); setAddons([]); setQty(1) }
+  const q = query.trim().toLowerCase()
+  const found = Object.values(MENU).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
+  const unit = item ? item.price + SIZES[size].extra + addons.reduce((n, a) => n + ADDONS[a].extra, 0) : 0
+  const submit = () => {
+    if (!item) return
+    const opts = [SIZES[size].label, ...addons.map(a => ADDONS[a].label)].join(', ')
+    add({ key: `${item.id}|${opts}`, name: item.name, options: opts, unit }, qty); setItem(null)
+  }
+  return (<div className="space-y-8">
+    <section className="rounded-card bg-charcoal p-8 text-ivory"><p className="text-xs uppercase tracking-widest text-sand">Sample storefront</p>
+      <h1 className="mt-2 text-4xl md:text-6xl">Sample Restaurant</h1><p className="mt-2 max-w-md text-sm text-sand">Seasonal cooking, made to share. Demonstration content only.</p></section>
+    <div role="group" aria-label="Order type" className="inline-flex rounded-card border border-sand bg-white p-1 text-sm">
+      {ORDER_TYPES.map(t => <button key={t} aria-pressed={type === t} onClick={() => setType(t)} className={`rounded px-4 py-2 ${type === t ? 'bg-charcoal text-ivory' : ''}`}>{t}</button>)}</div>
+    {q ? (found.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{found.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> : <EmptyState title="No dishes found" description={`Nothing matches “${query}”.`} />)
+      : <Tabs tabs={Object.entries(MENU).map(([c, items]) => ({ id: c.toLowerCase(), label: c, content: <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> }))} />}
+    <Modal open={item !== null} onClose={() => setItem(null)} title={item?.name ?? ''}>
+      <p className="text-sm text-taupe">{item?.desc}</p>
+      <fieldset className="mt-4"><legend className="text-sm font-medium">Size</legend>{SIZES.map((s, i) => <label key={s.label} className="mt-1 flex items-center gap-2 text-sm"><input type="radio" name="size" checked={size === i} onChange={() => setSize(i)} className="accent-terracotta" />{s.label}{s.extra > 0 && ` (+${money(s.extra)})`}</label>)}</fieldset>
+      <fieldset className="mt-4"><legend className="text-sm font-medium">Extras</legend>{ADDONS.map((a, i) => <label key={a.label} className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={addons.includes(i)} onChange={e => setAddons(e.target.checked ? [...addons, i] : addons.filter(x => x !== i))} className="accent-terracotta" />{a.label}{a.extra > 0 && ` (+${money(a.extra)})`}</label>)}</fieldset>
+      <div className="mt-6 flex items-center justify-between"><div className="flex items-center gap-2"><button aria-label="Decrease quantity" className="h-8 w-8 rounded border border-sand" onClick={() => setQty(Math.max(1, qty - 1))}>−</button><span aria-live="polite">{qty}</span><button aria-label="Increase quantity" className="h-8 w-8 rounded border border-sand" onClick={() => setQty(qty + 1)}>+</button></div>
+        <Button onClick={submit}>Add to demo cart · {money(unit * qty)}</Button></div></Modal></div>)
+}
