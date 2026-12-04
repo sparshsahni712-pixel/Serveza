@@ -1,0 +1,9 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+@layer base{
+ body{@apply bg-ivory text-charcoal font-body antialiased}
+ h1,h2,h3{@apply font-heading font-semibold tracking-tight}
+ :focus-visible{@apply outline-2 outline-offset-2 outline-terracotta}
+}
+.fade-in{animation:fade .5s ease both}@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.fade-in{animation:none}}
+.on-dark :focus-visible{outline-color:#F2EDE3}
