@@ -16,6 +16,7 @@ import { NotFoundPage } from '../features/marketing/NotFoundPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
+import { AccountPage } from '../features/auth/AccountPage'
 import { SectionPage } from '../features/dashboard/SectionPage'
 import { KitchenBoard } from '../features/kitchen/KitchenBoard'
 import { WaiterHome } from '../features/waiter/WaiterHome'
@@ -28,7 +29,7 @@ export const router = createBrowserRouter([
     { path: '/about', element: <AboutPage /> }, { path: '/contact', element: <ContactPage /> }, { path: '/demo', element: <DemoIndexPage /> },
     { path: '*', element: <NotFoundPage /> },
   ] },
-  { element: <AuthLayout />, children: [{ path: '/login', element: <LoginPage /> }, { path: '/register', element: <RegisterPage /> }, { path: '/forgot-password', element: <ForgotPasswordPage /> }] },
+  { element: <AuthLayout />, children: [{ path: '/login', element: <LoginPage /> }, { path: '/register', element: <RegisterPage /> }, { path: '/forgot-password', element: <ForgotPasswordPage /> }] },  { path: '/account', element: <AccountPage /> },
   appRoute(adminApp), appRoute(superApp), appRoute(supplierApp),
   { path: '/demo/kitchen', element: <KitchenLayout />, children: [{ index: true, element: <KitchenBoard /> }] },
   { path: '/demo/waiter', element: <WaiterLayout />, children: [{ index: true, element: <WaiterHome /> }] },
