@@ -30,7 +30,7 @@ export const router = createBrowserRouter([
     { path: '*', element: <NotFoundPage /> },
   ] },
   { element: <AuthLayout />, children: [{ path: '/login', element: <LoginPage /> }, { path: '/register', element: <RegisterPage /> }, { path: '/forgot-password', element: <ForgotPasswordPage /> }] },  { path: '/account', element: <AccountPage /> },
-  appRoute(adminApp), appRoute(superApp), appRoute(supplierApp),
+],appRoute(adminApp), appRoute(superApp), appRoute(supplierApp),
   { path: '/demo/kitchen', element: <KitchenLayout />, children: [{ index: true, element: <KitchenBoard /> }] },
   { path: '/demo/waiter', element: <WaiterLayout />, children: [{ index: true, element: <WaiterHome /> }] },
   { path: '/demo/customer', element: <CustomerLayout />, children: [{ index: true, element: <CustomerMenuPage /> }, { path: 'profile', element: <CustomerProfilePage /> }] },
