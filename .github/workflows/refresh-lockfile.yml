@@ -1,9 +1,11 @@
 
 name: Refresh frontend lockfile
 
-on:
-  workflow_dispatch:
 
+on:
+  push:
+    branches:
+      - phase-2-auth
 permissions:
   contents: write
 
