@@ -1,0 +1,25 @@
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import { authSchema } from './auth-schema'
+
+type AuthEnvironment = { BETTER_AUTH_SECRET: string; BETTER_AUTH_URL: string; APP_ORIGIN: string }
+type Database = PostgresJsDatabase<typeof authSchema>
+
+export function createAuth(env: AuthEnvironment, db: Database) {
+  const secure = env.BETTER_AUTH_URL.startsWith('https://')
+  return betterAuth({
+    database: drizzleAdapter(db, { provider: 'pg', schema: authSchema }),
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.BETTER_AUTH_URL,
+    trustedOrigins: [env.APP_ORIGIN],
+    emailAndPassword: { enabled: true, requireEmailVerification: false },
+    advanced: {
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+      useSecureCookies: secure,
+    },
+    cookies: {
+      defaultCookieAttributes: { sameSite: 'lax', httpOnly: true, secure },
+    },
+  })
+}
