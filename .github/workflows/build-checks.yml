@@ -1,0 +1,51 @@
+name: Serveza build checks
+
+on:
+  push:
+    branches:
+      - phase-2-auth
+  pull_request:
+    branches:
+      - phase-2-auth
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+  worker:
+    name: Worker TypeScript check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Worker dependencies
+        run: npm install --prefix worker --ignore-scripts
+
+      - name: Typecheck Worker
+        run: npm run build:worker
+        
