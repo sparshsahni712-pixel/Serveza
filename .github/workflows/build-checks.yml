@@ -1,6 +1,7 @@
 name: Serveza build checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - phase-2-auth
