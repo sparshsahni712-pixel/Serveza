@@ -2,7 +2,7 @@ import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { authSchema } from './auth-schema'
 import { createAuth } from './auth'
-
+import { withRestaurantPermission } from './authorization'
 interface Env {
   HYPERDRIVE: { connectionString: string }
   BETTER_AUTH_SECRET: string
@@ -67,6 +67,44 @@ export default {
       if (url.pathname === '/api/health' && request.method === 'GET') {
         return json({ ok: true, service: 'serveza-api' }, 200, cors)
       }
+      
+      if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+
+        const result = await withRestaurantPermission(
+          {
+            sql,
+            userId: session.user.id,
+            restaurantId,
+            permission: 'restaurant.view',
+          },
+          async (tx) => {
+            const rows = await tx`
+              select id, name
+              from restaurants
+              where id = ${restaurantId}::uuid
+              limit 1
+            `
+            return rows[0] ?? null
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (!result.value) {
+          return json({ error: 'Restaurant not found' }, 404, cors)
+        }
+
+        return json({ restaurant: result.value }, 200, cors)
+      }
+      
 
       if (url.pathname === '/api/tenant/bootstrap' && request.method === 'POST') {
         const session = await auth.api.getSession({ headers: request.headers })
