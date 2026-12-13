@@ -74,13 +74,16 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
     }
       const db = drizzle(sql, { schema: authSchema })
       const auth = createAuth(env, db)
+      
 
       
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
         const headers = new Headers(response.headers)
         cors.forEach((v, k) => headers.set(k, v))
-        return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+        return new Response(reif (url.pathname === '/api/auth/get-session') {
+  return json({ ok: true, stage: 'auth-initialized' }, 200, cors)
+        }sponse.body, { status: response.status, statusText: response.statusText, headers })
       }
       
       
