@@ -1,7 +1,16 @@
+
 import { createAuthClient } from 'better-auth/react'
 
-// Same-origin in production. During local development, set VITE_API_BASE_URL to the Worker dev origin.
+const isPreview = window.location.hostname ===
+  'phase-2-rbac-serveza.sparshsahni712.workers.dev'
+
+export const API_BASE_URL = isPreview
+  ? 'https://phase-2-rbac-serveza-api.sparshsahni712.workers.dev'
+  : import.meta.env.VITE_API_BASE_URL || window.location.origin
+
 export const authClient = createAuthClient({
-  baseURL: import.meta.env.VITE_API_BASE_URL || window.location.origin,
-  fetchOptions: { credentials: 'include' },
+  baseURL: API_BASE_URL,
+  fetchOptions: {
+    credentials: 'include',
+  },
 })
