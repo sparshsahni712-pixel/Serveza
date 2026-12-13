@@ -173,7 +173,10 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
   name: error instanceof Error ? error.name : 'UnknownError',
   message: error instanceof Error ? error.message : 'Unknown failure',
 })
-      if (url.pathname === '/api/db-health') {
+      if (
+  url.pathname === '/api/db-health' ||
+  url.pathname.startsWith('/api/auth/')
+) {
   const dbError = error as { code?: unknown; cause?: { code?: unknown } }
   const code =
     typeof dbError.code === 'string' ? dbError.code :
