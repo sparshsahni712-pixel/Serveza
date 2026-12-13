@@ -54,13 +54,16 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
   }, 200, cors)
 }
     // Create database resources inside the request. Do not retain open connections at module scope in Workers.
-    const sql = postgres(env.HYPERDRIVE.connectionString, {
-      max: 5,
-      idle_timeout: 5,
-      connect_timeout: 10,
-      fetch_types: false,
-      prepare: true,
-    })
+        let sql: ReturnType<typeof postgres> | undefined
+
+    try {
+      sql = postgres(env.HYPERDRIVE.connectionString, {
+        max: 5,
+        idle_timeout: 5,
+        connect_timeout: 10,
+        fetch_types: false,
+        prepare: true,
+      })
     try {
       const db = drizzle(sql, { schema: authSchema })
       const auth = createAuth(env, db)
@@ -165,7 +168,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
 })
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
-      await sql.end({ timeout: 2 })
+            if (sql) await sql.end({ timeout: 2 })
     }
   },
 }
