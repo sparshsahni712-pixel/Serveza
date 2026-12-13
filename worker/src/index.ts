@@ -64,7 +64,14 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
         fetch_types: false,
         prepare: true,
       })
-    
+    if (url.pathname === '/api/db-health' && request.method === 'GET') {
+  await sql`SELECT 1 AS test`
+  return json({
+    ok: true,
+    database: 'connected',
+    environment: 'preview',
+  }, 200, cors)
+    }
       const db = drizzle(sql, { schema: authSchema })
       const auth = createAuth(env, db)
 
