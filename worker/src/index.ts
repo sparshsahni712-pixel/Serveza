@@ -361,11 +361,13 @@ export default {
               : 'NO_DATABASE_ERROR_CODE'
 
         return json({
-          ok: false,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-          errorCode: code,
-        }, 500, cors)
-      }
+  ok: false,
+  errorName: error instanceof Error ? error.name : 'UnknownError',
+  errorMessage: error instanceof Error
+    ? error.message.slice(0, 250)
+    : 'Unknown error',
+  errorCode: code,
+}, 500, cors)
 
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
