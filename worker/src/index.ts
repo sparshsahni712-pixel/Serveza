@@ -73,6 +73,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
   }, 200, cors)
     }
       const db = drizzle(sql, { schema: authSchema })
+      return json({ ok: true, stage: 'database-initialized' }, 200, cors)
       const auth = createAuth(env, db)
       
 
