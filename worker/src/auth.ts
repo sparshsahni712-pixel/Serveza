@@ -7,7 +7,7 @@ type AuthEnvironment = { BETTER_AUTH_SECRET: string; BETTER_AUTH_URL: string; AP
 type Database = PostgresJsDatabase<typeof authSchema>
 
 export function createAuth(env: AuthEnvironment, db: Database) {
-  const secure = env.BETTER_AUTH_URL.startsWith('https://')
+  const secure = env.BETTER_AUTH_URL.startsWith('https://phase-2-rbac-serveza-api.sparshsahni712.workers.dev')
   return betterAuth({
     database: drizzleAdapter(db, { provider: 'pg', schema: authSchema }),
     secret: env.BETTER_AUTH_SECRET,
