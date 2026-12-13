@@ -75,7 +75,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
       const db = drizzle(sql, { schema: authSchema })
       const auth = createAuth(env, db)
 
-      const url = new URL(request.url)
+      
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
         const headers = new Headers(response.headers)
