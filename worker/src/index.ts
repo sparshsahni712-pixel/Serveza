@@ -64,7 +64,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
         fetch_types: false,
         prepare: true,
       })
-    try {
+    
       const db = drizzle(sql, { schema: authSchema })
       const auth = createAuth(env, db)
 
