@@ -72,9 +72,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
         cors.forEach((v, k) => headers.set(k, v))
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
       }
-      if (url.pathname === '/api/health' && request.method === 'GET') {
-        return json({ ok: true, service: 'serveza-api' }, 200, cors)
-      }
+      
       
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
         const session = await auth.api.getSession({ headers: request.headers })
