@@ -173,7 +173,20 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
   name: error instanceof Error ? error.name : 'UnknownError',
   message: error instanceof Error ? error.message : 'Unknown failure',
 })
-      return json({ error: 'Internal server error' }, 500, cors)
+      if (url.pathname === '/api/db-health') {
+  const dbError = error as { code?: unknown; cause?: { code?: unknown } }
+  const code =
+    typeof dbError.code === 'string' ? dbError.code :
+    typeof dbError.cause?.code === 'string' ? dbError.cause.code :
+    'NO_DATABASE_ERROR_CODE'
+
+  return json({
+    ok: false,
+    errorName: error instanceof Error ? error.name : 'UnknownError',
+    errorCode: code,
+  }, 500, cors)
+}
+return json({ error: 'Internal server error' }, 500, cors)
     } finally {
             if (sql) await sql.end({ timeout: 2 })
     }
