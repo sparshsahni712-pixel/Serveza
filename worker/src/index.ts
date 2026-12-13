@@ -90,7 +90,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
           statusText: response.statusText,
           headers
         })
-            }, { status: response.status, statusText: response.statusText, headers })
+            }
       }
       
       
