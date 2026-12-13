@@ -44,7 +44,15 @@ export default {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && origin !== env.APP_ORIGIN) {
       return json({ error: 'A valid Origin header is required' }, 403)
     }
+const url = new URL(request.url)
 
+if (url.pathname === '/api/health' && request.method === 'GET') {
+  return json({
+    ok: true,
+    service: 'serveza-api',
+    environment: 'preview'
+  }, 200, cors)
+}
     // Create database resources inside the request. Do not retain open connections at module scope in Workers.
     const sql = postgres(env.HYPERDRIVE.connectionString, {
       max: 5,
