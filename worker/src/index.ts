@@ -91,8 +91,7 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
           headers
         })
             }
-      }
-      
+    
       
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
         const session = await auth.api.getSession({ headers: request.headers })
