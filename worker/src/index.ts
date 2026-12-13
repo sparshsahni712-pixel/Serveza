@@ -159,7 +159,10 @@ if (url.pathname === '/api/health' && request.method === 'GET') {
       return json({ error: 'Not found' }, 404, cors)
     } catch (error) {
       // Never return database details, SQL, cookies, or secrets to the browser.
-      console.error('Serveza API request failed')
+      console.error('Serveza API request failed:', {
+  name: error instanceof Error ? error.name : 'UnknownError',
+  message: error instanceof Error ? error.message : 'Unknown failure',
+})
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
       await sql.end({ timeout: 2 })
