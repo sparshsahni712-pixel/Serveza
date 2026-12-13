@@ -368,6 +368,7 @@ export default {
     : 'Unknown error',
   errorCode: code,
 }, 500, cors)
+      }
 
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
