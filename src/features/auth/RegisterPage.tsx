@@ -7,7 +7,8 @@ import { Input } from '../../components/ui/Input'
 import { PasswordInput } from '../../components/ui/PasswordInput'
 import { Checkbox } from '../../components/ui/Field'
 import { Button } from '../../components/ui/Button'
-import { authClient } from '../../lib/auth-client'
+import { API_BASE_URL, authClient } from '../../lib/auth-client'
+
 
 const schema = z.object({
   name: z.string().min(2, 'Enter your name'),
@@ -42,7 +43,7 @@ export function RegisterPage() {
         return
       }
 
-      const apiBase = import.meta.env.VITE_API_BASE_URL || window.location.origin
+      const apiBase = API_BASE_URL
       const workspace = await fetch(new URL('/api/tenant/bootstrap', apiBase), {
         method: 'POST',
         credentials: 'include',
