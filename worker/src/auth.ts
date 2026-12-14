@@ -14,6 +14,11 @@ export function createAuth(env: AuthEnvironment, db: Database) {
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [env.APP_ORIGIN],
     emailAndPassword: { enabled: true, requireEmailVerification: false },
+    logger: {
+  level: 'debug',
+  log: (level, message) =>
+    console.log(`[Better Auth][${level}] ${message}`),
+},
     advanced: {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
       useSecureCookies: secure,
