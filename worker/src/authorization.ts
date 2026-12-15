@@ -68,13 +68,16 @@ export async function withRestaurantPermission<T>(
     // The request's restaurant ID is only a selector.
     // Access is granted only if this authenticated user has an active membership.
     const memberships = await tx`
-      select id
-      from restaurant_memberships
-      where restaurant_id = ${restaurantId}::uuid
-        and user_id = ${userId}
-        and status = 'active'
-      limit 1
-    `
+  select rm.id
+  from restaurant_memberships rm
+  inner join restaurants r
+    on r.id = rm.restaurant_id
+  where rm.restaurant_id = ${restaurantId}::uuid
+    and rm.user_id = ${userId}
+    and rm.status = 'active'
+    and r.status = 'active'
+  limit 1
+`
 
     if (memberships.length === 0) {
       return {
