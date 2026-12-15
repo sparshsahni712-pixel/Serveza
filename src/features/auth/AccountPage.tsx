@@ -1,50 +1,189 @@
+
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { authClient } from '../../lib/auth-client'
+import { authClient, API_BASE_URL } from '../../lib/auth-client'
 import { Button } from '../../components/ui/Button'
+
+type Restaurant = {
+  id: string
+  name: string
+}
 
 export function AccountPage() {
   const navigate = useNavigate()
   const { data: session, isPending, error } = authClient.useSession()
+
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [restaurantId, setRestaurantId] = useState(() => {
+    try {
+      return localStorage.getItem('serveza.restaurantId') ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
 
-  const logout = async () => {
+  const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
+    setRestaurant(null)
+
     try {
-      const result = await authClient.signOut()
-      if (result.error) {
-        setMessage(result.error.message || 'Could not sign out.')
+      const response = await fetch(
+        new URL('/api/tenant/me', API_BASE_URL),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+        }
+      )
+
+      const payload = await response.json() as {
+        restaurant?: Restaurant
+        error?: string
+      }
+
+      if (!response.ok || !payload.restaurant) {
+        setMessage(
+          payload.error || 'Could not verify restaurant access.'
+        )
         return
       }
-      navigate('/login')
+
+      setRestaurant(payload.restaurant)
+
+      try {
+        localStorage.setItem(
+          'serveza.restaurantId',
+          payload.restaurant.id
+        )
+      } catch {
+        // Storage is optional.
+      }
     } catch {
-      setMessage('Could not reach the authentication service.')
+      setMessage('Could not reach Serveza API.')
     } finally {
       setBusy(false)
     }
   }
 
-  if (isPending) return <p className="text-sm text-taupe">Loading your account…</p>
-  if (error || !session?.user) return (
-    <div className="space-y-4">
-      <h1 className="text-3xl">Sign in required</h1>
-      <p className="text-sm text-taupe">Your session is not available. Please sign in to continue.</p>
-      <Link to="/login" className="text-sm text-terracotta">Go to login</Link>
-    </div>
-  )
+  const logout = async () => {
+    setBusy(true)
+    setMessage('')
+
+    try {
+      const result = await authClient.signOut()
+
+      if (result.error) {
+        setMessage(result.error.message || 'Could not sign out.')
+        return
+      }
+
+      navigate('/login')
+    } catch {
+      setMessage('Could not reach authentication service.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (isPending) {
+    return <p className="text-sm text-taupe">Loading your account…</p>
+  }
+
+  if (error || !session?.user) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-3xl">Sign in required</h1>
+        <p className="text-sm text-taupe">
+          Your session is not available. Please sign in.
+        </p>
+        <Link to="/login" className="text-sm text-terracotta">
+          Go to login
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
       <h1 className="text-3xl">Your Serveza account</h1>
-      <p className="text-sm text-taupe">You are signed in as <strong>{session.user.name}</strong>.</p>
-      <p className="text-sm text-taupe">{session.user.email}</p>
-      <p className="rounded-card border border-sand bg-ivory p-4 text-sm text-taupe">
-        Authentication is connected. Restaurant operations screens are still demo-only until the tenant APIs and authorization checks are completed.
+
+      <p className="text-sm text-taupe">
+        You are signed in as <strong>{session.user.name}</strong>.
       </p>
-      {message && <p role="alert" className="text-sm text-terracotta">{message}</p>}
-      <Button onClick={logout} loading={busy}>Sign out</Button>
+
+      <p className="text-sm text-taupe">
+        {session.user.email}
+      </p>
+
+      <section className="space-y-3 rounded-card border border-sand bg-ivory p-4">
+        <h2 className="text-lg">Restaurant workspace</h2>
+
+        <p className="text-sm text-taupe">
+          Enter your restaurant ID to verify your membership.
+        </p>
+
+        <label
+          htmlFor="restaurant-id"
+          className="block text-sm font-medium text-charcoal"
+        >
+          Restaurant ID
+        </label>
+
+        <input
+          id="restaurant-id"
+          value={restaurantId}
+          onChange={event => setRestaurantId(event.target.value)}
+          placeholder="Paste restaurant UUID"
+          className="w-full rounded-card border border-sand bg-white px-3 py-2 text-sm"
+        />
+
+        <Button
+          onClick={verifyRestaurant}
+          loading={busy}
+          disabled={!restaurantId.trim() || busy}
+        >
+          Verify restaurant
+        </Button>
+
+        {restaurant && (
+          <div className="rounded-card border border-sand bg-white p-3">
+            <p className="font-semibold">
+              Verified: {restaurant.name}
+            </p>
+
+            <p className="break-all text-sm text-taupe">
+              {restaurant.id}
+            </p>
+
+            <p className="mt-2 text-sm text-taupe">
+              Membership verified. Live restaurant operations
+              APIs are not connected yet.
+            </p>
+
+            <Link
+              to="/demo/admin"
+              className="mt-3 inline-block text-terracotta"
+            >
+              Open admin preview
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {message && (
+        <p role="alert" className="text-sm text-terracotta">
+          {message}
+        </p>
+      )}
+
+      <Button onClick={logout} loading={busy}>
+        Sign out
+      </Button>
     </div>
   )
 }
