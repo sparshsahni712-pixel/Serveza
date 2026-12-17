@@ -108,6 +108,375 @@ export default {
         })
       }
 
+      // Branch management APIs
+      const branchRoute =
+        url.pathname === '/api/tenant/branches' ||
+        /^\/api\/tenant\/branches\/[0-9a-f-]+$/i.test(url.pathname)
+
+      if (branchRoute) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const isCollection = url.pathname === '/api/tenant/branches'
+
+        if (request.method === 'GET' && isCollection) {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'branch.view',
+            },
+            async (tx) => {
+              return await tx`
+                select id, name, code, address, phone, status,
+                       created_at, updated_at
+                from branches
+                where restaurant_id = ${restaurantId}::uuid
+                order by created_at asc
+              `
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          return json({ branches: result.value }, 200, cors)
+        }
+
+        if (request.method === 'POST' && isCollection) {
+          const rawBody = await request.text()
+
+          if (rawBody.length > 4096) {
+            return json({ error: 'Request body is too large' }, 413, cors)
+          }
+
+          let body: unknown
+
+          try {
+            body = JSON.parse(rawBody)
+          } catch {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          if (!body || typeof body !== 'object') {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          const input = body as {
+            name?: unknown
+            code?: unknown
+            address?: unknown
+            phone?: unknown
+          }
+
+          const name =
+            typeof input.name === 'string' ? input.name.trim() : ''
+
+          const code =
+            typeof input.code === 'string'
+              ? input.code.trim().toUpperCase()
+              : ''
+
+          const address =
+            input.address === undefined || input.address === null
+              ? null
+              : typeof input.address === 'string'
+                ? input.address.trim()
+                : undefined
+
+          const phone =
+            input.phone === undefined || input.phone === null
+              ? null
+              : typeof input.phone === 'string'
+                ? input.phone.trim()
+                : undefined
+
+          if (name.length < 2 || name.length > 100) {
+            return json({ error: 'Branch name must be 2–100 characters' }, 400, cors)
+          }
+
+          if (!/^[A-Z0-9_-]{2,20}$/.test(code)) {
+            return json({
+              error: 'Branch code must be 2–20 characters using letters, numbers, _ or -',
+            }, 400, cors)
+          }
+
+          if (address === undefined || (address && address.length > 500)) {
+            return json({ error: 'Address must be a string up to 500 characters' }, 400, cors)
+          }
+
+          if (phone === undefined || (phone && phone.length > 30)) {
+            return json({ error: 'Phone must be a string up to 30 characters' }, 400, cors)
+          }
+
+          const branchId = crypto.randomUUID()
+
+          try {
+            const result = await withRestaurantPermission(
+              {
+                sql: dbSql,
+                userId,
+                restaurantId,
+                permission: 'branch.manage',
+              },
+              async (tx, membershipId) => {
+                const duplicate = await tx`
+                  select id
+                  from branches
+                  where restaurant_id = ${restaurantId}::uuid
+                    and code = ${code}
+                  limit 1
+                `
+
+                if (duplicate.length > 0) {
+                  return { conflict: true as const }
+                }
+
+                const rows = await tx`
+                  insert into branches
+                    (id, restaurant_id, name, code, address, phone, status)
+                  values
+                    (${branchId}::uuid, ${restaurantId}::uuid,
+                     ${name}, ${code}, ${address}, ${phone}, 'active')
+                  returning id, name, code, address, phone, status,
+                            created_at, updated_at
+                `
+
+                await tx`
+                  insert into branch_memberships
+                    (id, restaurant_id, branch_id, membership_id)
+                  values
+                    (${crypto.randomUUID()}::uuid,
+                     ${restaurantId}::uuid,
+                     ${branchId}::uuid,
+                     ${membershipId}::uuid)
+                `
+
+                return { conflict: false as const, branch: rows[0] }
+              },
+            )
+
+            if (!result.ok) {
+              return json({ error: result.error }, result.status, cors)
+            }
+
+            if (result.value.conflict) {
+              return json({ error: 'Branch code already exists' }, 409, cors)
+            }
+
+            return json({ branch: result.value.branch }, 201, cors)
+          } catch (error) {
+            const dbError = error as { code?: string }
+
+            if (dbError.code === '23505') {
+              return json({ error: 'Branch code already exists' }, 409, cors)
+            }
+
+            throw error
+          }
+        }
+
+        const branchMatch = url.pathname.match(
+          /^\/api\/tenant\/branches\/([0-9a-f-]+)$/i,
+        )
+
+        if (
+          branchMatch &&
+          request.method === 'PATCH'
+        ) {
+          const branchId = branchMatch[1]
+
+          const rawBody = await request.text()
+
+          if (rawBody.length > 4096) {
+            return json({ error: 'Request body is too large' }, 413, cors)
+          }
+
+          let body: unknown
+
+          try {
+            body = JSON.parse(rawBody)
+          } catch {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          if (!body || typeof body !== 'object') {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          const input = body as {
+            name?: unknown
+            code?: unknown
+            address?: unknown
+            phone?: unknown
+            status?: unknown
+          }
+
+          const has = (key: string) =>
+            Object.prototype.hasOwnProperty.call(input, key)
+
+          if (
+            !has('name') &&
+            !has('code') &&
+            !has('address') &&
+            !has('phone') &&
+            !has('status')
+          ) {
+            return json({ error: 'At least one field is required' }, 400, cors)
+          }
+
+          const name = has('name')
+            ? typeof input.name === 'string' ? input.name.trim() : ''
+            : undefined
+
+          const code = has('code')
+            ? typeof input.code === 'string'
+              ? input.code.trim().toUpperCase()
+              : ''
+            : undefined
+
+          const address = has('address')
+            ? input.address === null
+              ? null
+              : typeof input.address === 'string'
+                ? input.address.trim()
+                : undefined
+            : undefined
+
+          const phone = has('phone')
+            ? input.phone === null
+              ? null
+              : typeof input.phone === 'string'
+                ? input.phone.trim()
+                : undefined
+            : undefined
+
+          const status = has('status') ? input.status : undefined
+
+          if (name !== undefined && (name.length < 2 || name.length > 100)) {
+            return json({ error: 'Branch name must be 2–100 characters' }, 400, cors)
+          }
+
+          if (code !== undefined && !/^[A-Z0-9_-]{2,20}$/.test(code)) {
+            return json({ error: 'Invalid branch code' }, 400, cors)
+          }
+
+          if (has('address') && (address === undefined || (address && address.length > 500))) {
+            return json({ error: 'Invalid address' }, 400, cors)
+          }
+
+          if (has('phone') && (phone === undefined || (phone && phone.length > 30))) {
+            return json({ error: 'Invalid phone' }, 400, cors)
+          }
+
+          if (
+            status !== undefined &&
+            status !== 'active' &&
+            status !== 'inactive'
+          ) {
+            return json({ error: 'Status must be active or inactive' }, 400, cors)
+          }
+
+          try {
+            const result = await withRestaurantPermission(
+              {
+                sql: dbSql,
+                userId,
+                restaurantId,
+                permission: 'branch.manage',
+              },
+              async (tx) => {
+                const existing = await tx`
+                  select id
+                  from branches
+                  where id = ${branchId}::uuid
+                    and restaurant_id = ${restaurantId}::uuid
+                  limit 1
+                `
+
+                if (existing.length === 0) {
+                  return { notFound: true as const }
+                }
+
+                if (code !== undefined) {
+                  const duplicate = await tx`
+                    select id
+                    from branches
+                    where restaurant_id = ${restaurantId}::uuid
+                      and code = ${code}
+                      and id <> ${branchId}::uuid
+                    limit 1
+                  `
+
+                  if (duplicate.length > 0) {
+                    return { conflict: true as const }
+                  }
+                }
+
+                const rows = await tx`
+                  update branches
+                  set
+                    name = coalesce(${name ?? null}, name),
+                    code = coalesce(${code ?? null}, code),
+                    address = case
+                      when ${has('address')} then ${address ?? null}
+                      else address
+                    end,
+                    phone = case
+                      when ${has('phone')} then ${phone ?? null}
+                      else phone
+                    end,
+                    status = coalesce(${status ?? null}, status),
+                    updated_at = now()
+                  where id = ${branchId}::uuid
+                    and restaurant_id = ${restaurantId}::uuid
+                  returning id, name, code, address, phone, status,
+                            created_at, updated_at
+                `
+
+                return { notFound: false as const, conflict: false as const, branch: rows[0] }
+              },
+            )
+
+            if (!result.ok) {
+              return json({ error: result.error }, result.status, cors)
+            }
+
+            if (result.value.notFound) {
+              return json({ error: 'Branch not found' }, 404, cors)
+            }
+
+            if (result.value.conflict) {
+              return json({ error: 'Branch code already exists' }, 409, cors)
+            }
+
+            return json({ branch: result.value.branch }, 200, cors)
+          } catch (error) {
+            const dbError = error as { code?: string }
+
+            if (dbError.code === '23505') {
+              return json({ error: 'Branch code already exists' }, 409, cors)
+            }
+
+            throw error
+          }
+        }
+
+        return json({ error: 'Method not allowed' }, 405, cors)
+      }
+      
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
         const session = await auth.api.getSession({
           headers: request.headers,
