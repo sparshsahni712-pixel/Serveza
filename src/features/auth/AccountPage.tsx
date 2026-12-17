@@ -60,6 +60,50 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     setBranchTestBusy(false)
   }
   }
+    const testBranchManage = async () => {
+    setBranchTestBusy(true)
+    setBranchTestMessage('')
+
+    try {
+      const code = `RBAC${Date.now().toString(36).toUpperCase()}`
+
+      const response = await fetch(
+        new URL('/api/tenant/branches', API_BASE_URL),
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+          body: JSON.stringify({
+            name: 'Serveza RBAC Test',
+            code,
+          }),
+        }
+      )
+
+      const payload = await response.json() as {
+        branch?: { id: string; name: string; code: string }
+        error?: string
+      }
+
+      if (!response.ok || !payload.branch) {
+        setBranchTestMessage(
+          payload.error || 'Branch management test failed.'
+        )
+        return
+      }
+
+      setBranchTestMessage(
+        `Success! branch.manage verified. Created test branch "${payload.branch.name}" (${payload.branch.code}).`
+      )
+    } catch {
+      setBranchTestMessage('Could not reach Serveza API.')
+    } finally {
+      setBranchTestBusy(false)
+    }
+    }
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
