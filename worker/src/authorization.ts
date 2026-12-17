@@ -22,11 +22,7 @@ type AuthorizationInput = {
   permission: PermissionKey
   branchId?: string
 }
-const [branchTestMessage, setBranchTestMessage] = useState('')
-const [branchTestBusy, setBranchTestBusy] = useState(false)
-type AuthorizationResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; status: 400 | 403; error: string }
+
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
