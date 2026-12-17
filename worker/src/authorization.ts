@@ -22,7 +22,8 @@ type AuthorizationInput = {
   permission: PermissionKey
   branchId?: string
 }
-
+const [branchTestMessage, setBranchTestMessage] = useState('')
+const [branchTestBusy, setBranchTestBusy] = useState(false)
 type AuthorizationResult<T> =
   | { ok: true; value: T }
   | { ok: false; status: 400 | 403; error: string }
