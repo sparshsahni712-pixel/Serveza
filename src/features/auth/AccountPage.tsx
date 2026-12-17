@@ -23,7 +23,43 @@ export function AccountPage() {
     }
   })
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
+const [branchTestBusy, setBranchTestBusy] = useState(false)
+const [branchTestMessage, setBranchTestMessage] = useState('')
+  const testBranchAccess = async () => {
+  setBranchTestBusy(true)
+  setBranchTestMessage('')
 
+  try {
+    const response = await fetch(
+      new URL('/api/tenant/branches', API_BASE_URL),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Restaurant-Id': restaurantId.trim(),
+        },
+      }
+    )
+
+    const payload = await response.json() as {
+      branches?: unknown[]
+      error?: string
+    }
+
+    if (!response.ok) {
+      setBranchTestMessage(payload.error || 'Branch access denied.')
+      return
+    }
+
+    setBranchTestMessage(
+      `Success! Branch access verified. Found ${payload.branches?.length ?? 0} branches.`
+    )
+  } catch {
+    setBranchTestMessage('Could not reach Serveza API.')
+  } finally {
+    setBranchTestBusy(false)
+  }
+  }
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
@@ -165,6 +201,20 @@ export function AccountPage() {
               APIs are not connected yet.
             </p>
 
+<Button
+  onClick={testBranchAccess}
+  loading={branchTestBusy}
+  disabled={branchTestBusy || !restaurantId.trim()}
+>
+  Test branch access
+</Button>
+
+{branchTestMessage && (
+  <p role="status" className="text-sm text-taupe">
+    {branchTestMessage}
+  </p>
+)}
+            
             <Link
               to="/demo/admin"
               className="mt-3 inline-block text-terracotta"
