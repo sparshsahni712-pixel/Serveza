@@ -3,7 +3,12 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { authSchema } from './auth-schema'
 
-type AuthEnvironment = { BETTER_AUTH_SECRET: string; BETTER_AUTH_URL: string; APP_ORIGIN: string }
+type AuthEnvironment = {
+  BETTER_AUTH_SECRET: string
+  BETTER_AUTH_URL: string
+  APP_ORIGIN: string
+  RESEND_API_KEY: string
+}
 type Database = PostgresJsDatabase<typeof authSchema>
 
 export function createAuth(env: AuthEnvironment, db: Database) {
