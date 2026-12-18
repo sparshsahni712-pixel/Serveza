@@ -19,6 +19,29 @@ export function createAuth(env: AuthEnvironment, db: Database) {
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [env.APP_ORIGIN],
     emailAndPassword: { enabled: true, requireEmailVerification: false },
+    emailVerification: {
+  sendOnSignUp: true,
+  sendVerificationEmail: async ({ user, url }) => {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: 'Serveza <onboarding@resend.dev>',
+        to: [user.email],
+        subject: 'Verify your Serveza email',
+        text: `Verify your email using this link: ${url}`,
+      }),
+    })
+
+    if (!response.ok) {
+      console.error('[Resend] Email failed:', response.status)
+      throw new Error('Could not send verification email')
+    }
+  },
+},
     logger: {
   level: 'debug',
   log: (level, message) =>
