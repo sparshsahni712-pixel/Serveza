@@ -175,6 +175,65 @@ export default {
         }, 200, cors)
       }
       
+      // Restaurant roles listing API
+      if (url.pathname === '/api/tenant/roles') {
+        if (request.method !== 'GET') {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'role.view',
+          },
+          async (tx) => {
+            return await tx`
+              select
+                r.id,
+                r.name,
+                r.description,
+                r.is_system,
+                coalesce(
+                  array_agg(distinct rp.permission_key)
+                    filter (where rp.permission_key is not null),
+                  ARRAY[]::text[]
+                ) as permissions
+              from roles r
+              left join role_permissions rp
+                on rp.role_id = r.id
+                and rp.restaurant_id = r.restaurant_id
+              where r.restaurant_id = ${restaurantId}::uuid
+              group by r.id, r.name, r.description, r.is_system
+              order by r.name asc
+            `
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        return json({
+          roles: result.value,
+          count: result.value.length,
+        }, 200, cors)
+      }
+      
       // Branch management APIs
       const branchRoute =
         url.pathname === '/api/tenant/branches' ||
