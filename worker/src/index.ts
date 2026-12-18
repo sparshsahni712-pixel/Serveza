@@ -108,6 +108,73 @@ export default {
         })
       }
 
+      // Restaurant member listing API
+      if (url.pathname === '/api/tenant/members') {
+        if (request.method !== 'GET') {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'member.view',
+          },
+          async (tx) => {
+            return await tx`
+              select
+                rm.id as membership_id,
+                u.id as user_id,
+                u.name,
+                u.email,
+                rm.status,
+                rm.joined_at,
+                coalesce(
+                  array_agg(distinct r.name)
+                    filter (where r.name is not null),
+                  ARRAY[]::text[]
+                ) as roles
+              from restaurant_memberships rm
+              inner join "user" u
+                on u.id = rm.user_id
+              left join membership_roles mr
+                on mr.membership_id = rm.id
+                and mr.restaurant_id = rm.restaurant_id
+              left join roles r
+                on r.id = mr.role_id
+                and r.restaurant_id = mr.restaurant_id
+              where rm.restaurant_id = ${restaurantId}::uuid
+              group by rm.id, u.id, u.name, u.email
+              order by rm.joined_at asc
+              limit 100
+            `
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        return json({
+          members: result.value,
+          count: result.value.length,
+        }, 200, cors)
+      }
+      
       // Branch management APIs
       const branchRoute =
         url.pathname === '/api/tenant/branches' ||
