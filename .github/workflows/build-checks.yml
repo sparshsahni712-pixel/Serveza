@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - phase-2-auth
+      - phase-2-rbac
   pull_request:
     branches:
-      - phase-2-auth
+      - phase-2-rbac
 
 permissions:
   contents: read
