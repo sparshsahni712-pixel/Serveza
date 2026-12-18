@@ -297,6 +297,13 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
 >
   Test branch management
 </Button>
+            <Button
+  onClick={testRestaurantManage}
+  loading={busy}
+  disabled={busy || !restaurantId.trim() || !restaurant}
+>
+  Test restaurant management
+</Button>
 {branchTestMessage && (
   <p role="status" className="text-sm text-taupe">
     {branchTestMessage}
