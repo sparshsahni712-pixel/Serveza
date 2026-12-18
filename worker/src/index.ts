@@ -523,6 +523,73 @@ export default {
         return json({ restaurant: result.value }, 200, cors)
       }
 
+      if (url.pathname === '/api/tenant/me' && request.method === 'PATCH') {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'A valid JSON request body is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'A valid JSON request body is required' }, 400, cors)
+        }
+
+        const input = body as { name?: unknown }
+        const name = typeof input.name === 'string' ? input.name.trim() : ''
+
+        if (name.length < 2 || name.length > 100) {
+          return json({ error: 'Restaurant name must be 2–100 characters' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'restaurant.manage',
+          },
+          async (tx) => {
+            const rows = await tx`
+              update restaurants
+              set name = ${name}
+              where id = ${restaurantId}::uuid
+              returning id, name
+            `
+
+            return rows[0] ?? null
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (!result.value) {
+          return json({ error: 'Restaurant not found' }, 404, cors)
+        }
+
+        return json({ restaurant: result.value }, 200, cors)
+      }
+      
       if (url.pathname === '/api/tenant/bootstrap' && request.method === 'POST') {
         const session = await auth.api.getSession({
           headers: request.headers,
