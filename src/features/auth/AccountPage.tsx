@@ -104,6 +104,44 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setBranchTestBusy(false)
     }
     }
+    const testRestaurantManage = async () => {
+    setBusy(true)
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/me', API_BASE_URL),
+        {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+          body: JSON.stringify({
+            name: restaurant?.name ?? '',
+          }),
+        }
+      )
+
+      const payload = await response.json() as {
+        restaurant?: Restaurant
+        error?: string
+      }
+
+      if (!response.ok || !payload.restaurant) {
+        setMessage(payload.error || 'Restaurant manage test failed.')
+        return
+      }
+
+      setRestaurant(payload.restaurant)
+      setMessage('Success! restaurant.manage permission verified.')
+    } catch {
+      setMessage('Could not reach Serveza API.')
+    } finally {
+      setBusy(false)
+    }
+    }
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
