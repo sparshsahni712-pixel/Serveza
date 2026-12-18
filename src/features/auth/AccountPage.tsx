@@ -22,6 +22,8 @@ export function AccountPage() {
       return ''
     }
   })
+  const [roleManageBusy, setRoleManageBusy] = useState(false)
+const [roleManageMessage, setRoleManageMessage] = useState('')
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
 const [branchTestBusy, setBranchTestBusy] = useState(false)
   const [memberTestBusy, setMemberTestBusy] = useState(false)
@@ -225,6 +227,51 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     setRoleTestBusy(false)
   }
   }
+  
+  const testRoleManage = async () => {
+    setRoleManageBusy(true)
+    setRoleManageMessage('')
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/roles', API_BASE_URL),
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+          body: JSON.stringify({
+            name: `RBAC Test ${Date.now()}`,
+            description: 'Temporary custom role permission test',
+            permissions: ['restaurant.view', 'branch.view'],
+          }),
+        }
+      )
+
+      const payload = await response.json() as {
+        role?: { id: string; name: string }
+        error?: string
+      }
+
+      if (!response.ok || !payload.role) {
+        setRoleManageMessage(
+          payload.error || 'Role management test failed.'
+        )
+        return
+      }
+
+      setRoleManageMessage(
+        `Success! role.manage verified. Created "${payload.role.name}".`
+      )
+    } catch {
+      setRoleManageMessage('Could not reach Serveza API.')
+    } finally {
+      setRoleManageBusy(false)
+    }
+  }
+  
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
@@ -372,6 +419,19 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
 >
   Test role view
 </Button>
+            <Button
+  onClick={testRoleManage}
+  loading={roleManageBusy}
+  disabled={roleManageBusy || !restaurant}
+>
+  Test role management
+</Button>
+
+{roleManageMessage && (
+  <p role="status" className="text-sm text-taupe">
+    {roleManageMessage}
+  </p>
+)}
 
 {roleTestMessage && (
   <p role="status" className="text-sm text-taupe">
