@@ -26,6 +26,8 @@ export function AccountPage() {
 const [branchTestBusy, setBranchTestBusy] = useState(false)
   const [memberTestBusy, setMemberTestBusy] = useState(false)
 const [memberTestMessage, setMemberTestMessage] = useState('')
+  const [roleTestBusy, setRoleTestBusy] = useState(false)
+const [roleTestMessage, setRoleTestMessage] = useState('')
 const [branchTestMessage, setBranchTestMessage] = useState('')
   const testBranchAccess = async () => {
   setBranchTestBusy(true)
@@ -183,6 +185,46 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setMemberTestBusy(false)
     }
     }
+  const testRoleView = async () => {
+  setRoleTestBusy(true)
+  setRoleTestMessage('')
+
+  try {
+    const response = await fetch(
+      new URL('/api/tenant/roles', API_BASE_URL),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Restaurant-Id': restaurantId.trim(),
+        },
+      }
+    )
+
+    const payload = await response.json() as {
+      roles?: Array<{
+        id: string
+        name: string
+        permissions: string[]
+      }>
+      count?: number
+      error?: string
+    }
+
+    if (!response.ok) {
+      setRoleTestMessage(payload.error || 'Role access denied.')
+      return
+    }
+
+    setRoleTestMessage(
+      `Success! role.view verified. Found ${payload.count ?? 0} roles.`
+    )
+  } catch {
+    setRoleTestMessage('Could not reach Serveza API.')
+  } finally {
+    setRoleTestBusy(false)
+  }
+  }
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
@@ -323,7 +365,19 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
               Membership verified. Live restaurant operations
               APIs are not connected yet.
             </p>
+<Button
+  onClick={testRoleView}
+  loading={roleTestBusy}
+  disabled={roleTestBusy || !restaurantId.trim() || !restaurant}
+>
+  Test role view
+</Button>
 
+{roleTestMessage && (
+  <p role="status" className="text-sm text-taupe">
+    {roleTestMessage}
+  </p>
+)}
 <Button
   onClick={testBranchAccess}
   loading={branchTestBusy}
