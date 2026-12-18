@@ -108,6 +108,198 @@ export default {
         })
       }
 
+      // Restaurant invitation APIs
+      if (url.pathname === '/api/tenant/invitations') {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        // List invitations
+        if (request.method === 'GET') {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'invitation.manage',
+            },
+            async (tx) => {
+              return await tx`
+                select
+                  id,
+                  email,
+                  status,
+                  invited_by_user_id,
+                  expires_at,
+                  accepted_by_user_id,
+                  created_at
+                from invitations
+                where restaurant_id = ${restaurantId}::uuid
+                order by created_at desc
+                limit 100
+              `
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          return json({
+            invitations: result.value,
+            count: result.value.length,
+          }, 200, cors)
+        }
+
+        // Create invitation
+        if (request.method === 'POST') {
+          const rawBody = await request.text()
+
+          if (rawBody.length > 4096) {
+            return json({ error: 'Request body is too large' }, 413, cors)
+          }
+
+          let body: unknown
+
+          try {
+            body = JSON.parse(rawBody)
+          } catch {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          if (!body || typeof body !== 'object') {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          const rawEmail = (body as { email?: unknown }).email
+
+          if (typeof rawEmail !== 'string') {
+            return json({ error: 'Valid email is required' }, 400, cors)
+          }
+
+          const email = rawEmail.trim().toLowerCase()
+
+          if (
+            email.length > 254 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+          ) {
+            return json({ error: 'Invalid email address' }, 400, cors)
+          }
+
+          // Generate a cryptographically random, one-time token.
+          const randomBytes = crypto.getRandomValues(new Uint8Array(32))
+          const token = Array.from(randomBytes)
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('')
+
+          const digest = await crypto.subtle.digest(
+            'SHA-256',
+            new TextEncoder().encode(token),
+          )
+
+          const tokenHash = Array.from(new Uint8Array(digest))
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('')
+
+          const invitationId = crypto.randomUUID()
+
+          try {
+            const result = await withRestaurantPermission(
+              {
+                sql: dbSql,
+                userId,
+                restaurantId,
+                permission: 'invitation.manage',
+              },
+              async (tx) => {
+                const existing = await tx`
+                  select id
+                  from invitations
+                  where restaurant_id = ${restaurantId}::uuid
+                    and lower(trim(email)) = ${email}
+                    and status = 'pending'
+                  limit 1
+                `
+
+                if (existing.length > 0) {
+                  return { duplicate: true as const }
+                }
+
+                const created = await tx`
+                  insert into invitations (
+                    id,
+                    restaurant_id,
+                    email,
+                    token_hash,
+                    invited_by_user_id,
+                    status,
+                    expires_at
+                  )
+                  values (
+                    ${invitationId}::uuid,
+                    ${restaurantId}::uuid,
+                    ${email},
+                    ${tokenHash},
+                    ${userId},
+                    'pending',
+                    now() + interval '7 days'
+                  )
+                  returning id, email, status, expires_at, created_at
+                `
+
+                return {
+                  duplicate: false as const,
+                  invitation: created[0],
+                }
+              },
+            )
+
+            if (!result.ok) {
+              return json({ error: result.error }, result.status, cors)
+            }
+
+            if (result.value.duplicate) {
+              return json({
+                error: 'A pending invitation already exists for this email',
+              }, 409, cors)
+            }
+
+            return json({
+              success: true,
+              invitation: result.value.invitation,
+              inviteToken: token,
+              message: 'Copy this token securely. It will not be shown again.',
+            }, 201, cors)
+          } catch (error) {
+            const dbError = error as {
+              code?: string
+              cause?: { code?: string }
+            }
+
+            const code = dbError.code ?? dbError.cause?.code
+
+            if (code === '23505') {
+              return json({
+                error: 'A pending invitation already exists for this email',
+              }, 409, cors)
+            }
+
+            throw error
+          }
+        }
+
+        return json({ error: 'Method not allowed' }, 405, cors)
+      }
+      
       // Restaurant member listing API
       if (url.pathname === '/api/tenant/members') {
         if (request.method !== 'GET') {
