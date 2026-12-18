@@ -24,6 +24,8 @@ export function AccountPage() {
   })
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
 const [branchTestBusy, setBranchTestBusy] = useState(false)
+  const [memberTestBusy, setMemberTestBusy] = useState(false)
+const [memberTestMessage, setMemberTestMessage] = useState('')
 const [branchTestMessage, setBranchTestMessage] = useState('')
   const testBranchAccess = async () => {
   setBranchTestBusy(true)
@@ -140,6 +142,45 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setMessage('Could not reach Serveza API.')
     } finally {
       setBusy(false)
+    }
+    }
+    const testMemberView = async () => {
+    setMemberTestBusy(true)
+    setMemberTestMessage('')
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/members', API_BASE_URL),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+        }
+      )
+
+      const payload = await response.json() as {
+        members?: Array<{
+          name: string
+          roles: string[]
+        }>
+        count?: number
+        error?: string
+      }
+
+      if (!response.ok) {
+        setMemberTestMessage(payload.error || 'Member access denied.')
+        return
+      }
+
+      setMemberTestMessage(
+        `Success! member.view verified. Found ${payload.count ?? 0} members.`
+      )
+    } catch {
+      setMemberTestMessage('Could not reach Serveza API.')
+    } finally {
+      setMemberTestBusy(false)
     }
     }
   const verifyRestaurant = async () => {
@@ -309,7 +350,18 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     {branchTestMessage}
   </p>
 )}
-            
+      <Button
+  onClick={testMemberView}
+  loading={memberTestBusy}
+  disabled={memberTestBusy || !restaurantId.trim() || !restaurant}
+>
+  Test member view
+</Button>  
+            {memberTestMessage && (
+  <p role="status" className="text-sm text-taupe">
+    {memberTestMessage}
+  </p>
+)}
             <Link
               to="/demo/admin"
               className="mt-3 inline-block text-terracotta"
