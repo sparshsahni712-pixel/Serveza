@@ -175,6 +175,189 @@ export default {
         }, 200, cors)
       }
       
+      // Assign or remove a role from a restaurant member
+      const memberRoleMatch = url.pathname.match(
+        /^\/api\/tenant\/members\/([0-9a-f-]{36})\/roles$/i
+      )
+
+      if (memberRoleMatch) {
+        if (!['POST', 'DELETE'].includes(request.method)) {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const membershipId = memberRoleMatch[1]
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const UUID_PATTERN =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+        if (!UUID_PATTERN.test(membershipId)) {
+          return json({ error: 'Invalid membership ID' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object') {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const roleId = (body as { roleId?: unknown }).roleId
+
+        if (
+          typeof roleId !== 'string' ||
+          !UUID_PATTERN.test(roleId)
+        ) {
+          return json({ error: 'Valid role ID is required' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'member.manage',
+          },
+          async (tx, actorMembershipId) => {
+            if (membershipId === actorMembershipId) {
+              return { error: 'You cannot change your own roles' as const }
+            }
+
+            const targetMember = await tx`
+              select id
+              from restaurant_memberships
+              where id = ${membershipId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+                and status = 'active'
+              limit 1
+            `
+
+            if (targetMember.length === 0) {
+              return { error: 'Active member not found' as const }
+            }
+
+            const targetRole = await tx`
+              select id, name
+              from roles
+              where id = ${roleId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+              limit 1
+            `
+
+            if (targetRole.length === 0) {
+              return { error: 'Role not found in this restaurant' as const }
+            }
+
+            const actorPermissions = await tx`
+              select distinct rp.permission_key
+              from membership_roles mr
+              inner join roles r
+                on r.id = mr.role_id
+                and r.restaurant_id = mr.restaurant_id
+              inner join role_permissions rp
+                on rp.role_id = r.id
+                and rp.restaurant_id = r.restaurant_id
+              where mr.restaurant_id = ${restaurantId}::uuid
+                and mr.membership_id = ${actorMembershipId}::uuid
+            `
+
+            const targetPermissions = await tx`
+              select permission_key
+              from role_permissions
+              where restaurant_id = ${restaurantId}::uuid
+                and role_id = ${roleId}::uuid
+            `
+
+            const actorPermissionSet = new Set(
+              actorPermissions.map(
+                (item: { permission_key: string }) => item.permission_key
+              )
+            )
+
+            const canManageRole = targetPermissions.every(
+              (item: { permission_key: string }) =>
+                actorPermissionSet.has(item.permission_key)
+            )
+
+            if (!canManageRole) {
+              return {
+                error: 'You cannot manage a role with higher permissions' as const,
+              }
+            }
+
+            if (request.method === 'POST') {
+              const assigned = await tx`
+                insert into membership_roles
+                  (id, restaurant_id, membership_id, role_id)
+                values (
+                  ${crypto.randomUUID()}::uuid,
+                  ${restaurantId}::uuid,
+                  ${membershipId}::uuid,
+                  ${roleId}::uuid
+                )
+                on conflict (membership_id, role_id) do nothing
+                returning id
+              `
+
+              return {
+                action: 'assigned' as const,
+                alreadyAssigned: assigned.length === 0,
+                role: targetRole[0],
+              }
+            }
+
+            const removed = await tx`
+              delete from membership_roles
+              where restaurant_id = ${restaurantId}::uuid
+                and membership_id = ${membershipId}::uuid
+                and role_id = ${roleId}::uuid
+              returning id
+            `
+
+            return {
+              action: 'removed' as const,
+              notAssigned: removed.length === 0,
+              role: targetRole[0],
+            }
+          }
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if ('error' in result.value) {
+          return json({ error: result.value.error }, 403, cors)
+        }
+
+        return json({
+          success: true,
+          ...result.value,
+        }, 200, cors)
+      }
+      
       // Create custom restaurant role API
       if (
         url.pathname === '/api/tenant/roles' &&
