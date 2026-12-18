@@ -175,6 +175,174 @@ export default {
         }, 200, cors)
       }
       
+      // Create custom restaurant role API
+      if (
+        url.pathname === '/api/tenant/roles' &&
+        request.method === 'POST'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 8192) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object') {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const input = body as {
+          name?: unknown
+          description?: unknown
+          permissions?: unknown
+        }
+
+        const name =
+          typeof input.name === 'string' ? input.name.trim() : ''
+
+        const description =
+          input.description === undefined || input.description === null
+            ? ''
+            : typeof input.description === 'string'
+              ? input.description.trim()
+              : undefined
+
+        const allowedPermissions = [
+          'restaurant.view',
+          'restaurant.manage',
+          'branch.view',
+          'branch.manage',
+          'member.view',
+          'member.manage',
+          'role.view',
+          'role.manage',
+          'invitation.manage',
+          'audit.view',
+        ]
+
+        if (name.length < 2 || name.length > 80) {
+          return json({ error: 'Role name must be 2–80 characters' }, 400, cors)
+        }
+
+        if (
+          description === undefined ||
+          description.length > 500
+        ) {
+          return json({ error: 'Description must be up to 500 characters' }, 400, cors)
+        }
+
+        if (
+          ['owner', 'admin', 'manager', 'staff'].includes(name.toLowerCase())
+        ) {
+          return json({ error: 'This role name is reserved' }, 400, cors)
+        }
+
+        if (
+          !Array.isArray(input.permissions) ||
+          input.permissions.length === 0 ||
+          input.permissions.length > allowedPermissions.length ||
+          !input.permissions.every(
+            (permission) =>
+              typeof permission === 'string' &&
+              allowedPermissions.includes(permission)
+          ) ||
+          new Set(input.permissions).size !== input.permissions.length
+        ) {
+          return json({ error: 'Invalid permissions list' }, 400, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const roleId = crypto.randomUUID()
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'role.manage',
+          },
+          async (tx) => {
+            const duplicate = await tx`
+              select id
+              from roles
+              where restaurant_id = ${restaurantId}::uuid
+                and lower(name) = lower(${name})
+              limit 1
+            `
+
+            if (duplicate.length > 0) {
+              return { duplicate: true as const }
+            }
+
+            const created = await tx`
+              insert into roles
+                (id, restaurant_id, name, description, is_system)
+              values
+                (
+                  ${roleId}::uuid,
+                  ${restaurantId}::uuid,
+                  ${name},
+                  ${description},
+                  false
+                )
+              returning id, name, description, is_system
+            `
+
+            for (const permission of input.permissions as string[]) {
+              await tx`
+                insert into role_permissions
+                  (id, restaurant_id, role_id, permission_key)
+                values
+                  (
+                    ${crypto.randomUUID()}::uuid,
+                    ${restaurantId}::uuid,
+                    ${roleId}::uuid,
+                    ${permission}
+                  )
+              `
+            }
+
+            return {
+              duplicate: false as const,
+              role: created[0],
+            }
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (result.value.duplicate) {
+          return json({ error: 'A role with this name already exists' }, 409, cors)
+        }
+
+        return json({
+          success: true,
+          role: result.value.role,
+          permissions: input.permissions,
+        }, 201, cors)
+      }
+      
       // Restaurant roles listing API
       if (url.pathname === '/api/tenant/roles') {
         if (request.method !== 'GET') {
