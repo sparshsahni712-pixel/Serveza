@@ -10,6 +10,7 @@ interface Env {
   BETTER_AUTH_SECRET: string
   BETTER_AUTH_URL: string
   APP_ORIGIN: string
+  RESEND_API_KEY: string
 }
 
 function corsHeaders(origin: string, allowedOrigin: string) {
