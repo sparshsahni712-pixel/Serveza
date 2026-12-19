@@ -394,7 +394,21 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       <p className="text-sm text-taupe">
         {session.user.email}
       </p>
+      <div className="space-y-2">
+        <Button
+          onClick={resendVerificationEmail}
+          loading={verificationBusy}
+          disabled={verificationBusy}
+        >
+          Resend verification email
+        </Button>
 
+        {verificationMessage && (
+          <p role="status" className="text-sm text-taupe">
+            {verificationMessage}
+          </p>
+        )}
+      </div>
       <section className="space-y-3 rounded-card border border-sand bg-ivory p-4">
         <h2 className="text-lg">Restaurant workspace</h2>
 
