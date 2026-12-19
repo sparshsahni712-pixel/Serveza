@@ -15,6 +15,8 @@ export function AccountPage() {
 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+    const [verificationBusy, setVerificationBusy] = useState(false)
+  const [verificationMessage, setVerificationMessage] = useState('')
   const [restaurantId, setRestaurantId] = useState(() => {
     try {
       return localStorage.getItem('serveza.restaurantId') ?? ''
@@ -317,7 +319,32 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setBusy(false)
     }
   }
+  const resendVerificationEmail = async () => {
+    setVerificationBusy(true)
+    setVerificationMessage('')
 
+    try {
+      const result = await authClient.sendVerificationEmail({
+        email: session!.user.email,
+        callbackURL: `${window.location.origin}/account`,
+      })
+
+      if (result.error) {
+        setVerificationMessage(
+          result.error.message || 'Could not send verification email.'
+        )
+        return
+      }
+
+      setVerificationMessage(
+        'Verification email sent. Check your inbox and spam folder.'
+      )
+    } catch {
+      setVerificationMessage('Could not reach the authentication service.')
+    } finally {
+      setVerificationBusy(false)
+    }
+  }
   const logout = async () => {
     setBusy(true)
     setMessage('')
