@@ -87,21 +87,7 @@ async fetch(
       // Keep a non-optional reference after successful initialization.
       const dbSql = sql
 
-      if (url.pathname === '/api/db-health' && request.method === 'GET') {
-  const identity = await dbSql`
-    SELECT
-      current_user AS database_user,
-      current_database() AS database_name
-  `
 
-  return json({
-    ok: true,
-    database: 'connected',
-    environment: 'preview',
-    databaseUser: identity[0]?.database_user ?? null,
-    databaseName: identity[0]?.database_name ?? null,
-  }, 200, cors)
-      }
 
       const db = drizzle(dbSql, { schema: authSchema })
       const auth = createAuth(env, db, ctx)
@@ -1726,10 +1712,8 @@ async fetch(
         name: error instanceof Error ? error.name : 'UnknownError',
       })
 
-      if (
-        url.pathname === '/api/db-health' ||
-        url.pathname.startsWith('/api/auth/')
-      ) {
+      if (url.pathname.startsWith('/api/auth/')) {
+      
         const dbError = error as {
           code?: unknown
           cause?: { code?: unknown }
