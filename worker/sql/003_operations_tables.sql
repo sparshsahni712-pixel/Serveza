@@ -1,8 +1,6 @@
-
 -- Serveza Phase 3: Operational tables
--- Target: Neon STAGING database only.
--- Every operational record belongs to one restaurant.
--- Orders are always linked to a branch.
+-- Apply to Neon STAGING only after review.
+-- Tenant isolation is enforced with FORCE ROW LEVEL SECURITY.
 
 BEGIN;
 
@@ -16,15 +14,12 @@ CREATE TABLE IF NOT EXISTS public.menu_categories (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-
   UNIQUE (id, restaurant_id),
-UNIQUE (id, branch_id, restaurant_id),
-UNIQUE (branch_id, table_code),
+  UNIQUE (restaurant_id, name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_menu_categories_restaurant
 ON public.menu_categories (restaurant_id);
-
 
 -- 2. MENU ITEMS
 CREATE TABLE IF NOT EXISTS public.menu_items (
@@ -40,9 +35,7 @@ CREATE TABLE IF NOT EXISTS public.menu_items (
     CHECK (preparation_time_minutes IS NULL OR preparation_time_minutes >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-
   UNIQUE (id, restaurant_id),
-
   CONSTRAINT fk_menu_item_category
     FOREIGN KEY (category_id, restaurant_id)
     REFERENCES public.menu_categories (id, restaurant_id)
@@ -55,7 +48,6 @@ ON public.menu_items (restaurant_id);
 CREATE INDEX IF NOT EXISTS idx_menu_items_category
 ON public.menu_items (category_id, restaurant_id);
 
-
 -- 3. DINING TABLES
 CREATE TABLE IF NOT EXISTS public.dining_tables (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -67,19 +59,17 @@ CREATE TABLE IF NOT EXISTS public.dining_tables (
     CHECK (status IN ('available', 'occupied', 'reserved', 'inactive')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-
   UNIQUE (id, restaurant_id),
+  UNIQUE (id, branch_id, restaurant_id),
   UNIQUE (branch_id, table_code),
-
-  CONSTRAINT fk_order_dining_table
-  FOREIGN KEY (dining_table_id, branch_id, restaurant_id)
-  REFERENCES public.dining_tables (id, branch_id, restaurant_id)
-  ON DELETE RESTRICT
+  CONSTRAINT fk_dining_table_branch
+    FOREIGN KEY (branch_id, restaurant_id)
+    REFERENCES public.branches (id, restaurant_id)
+    ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS idx_dining_tables_branch
 ON public.dining_tables (restaurant_id, branch_id);
-
 
 -- 4. ORDERS
 CREATE TABLE IF NOT EXISTS public.orders (
@@ -92,13 +82,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
     CHECK (order_type IN ('dine_in', 'takeaway', 'delivery')),
   status varchar(20) NOT NULL DEFAULT 'pending'
     CHECK (status IN (
-      'pending',
-      'confirmed',
-      'preparing',
-      'ready',
-      'served',
-      'completed',
-      'cancelled'
+      'pending', 'confirmed', 'preparing', 'ready',
+      'served', 'completed', 'cancelled'
     )),
   customer_name varchar(150),
   customer_phone varchar(30),
@@ -110,18 +95,15 @@ CREATE TABLE IF NOT EXISTS public.orders (
   created_by_user_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-
   UNIQUE (id, restaurant_id),
   UNIQUE (restaurant_id, order_number),
-
   CONSTRAINT fk_order_branch
     FOREIGN KEY (branch_id, restaurant_id)
     REFERENCES public.branches (id, restaurant_id)
     ON DELETE RESTRICT,
-
   CONSTRAINT fk_order_dining_table
-    FOREIGN KEY (dining_table_id, restaurant_id)
-    REFERENCES public.dining_tables (id, restaurant_id)
+    FOREIGN KEY (dining_table_id, branch_id, restaurant_id)
+    REFERENCES public.dining_tables (id, branch_id, restaurant_id)
     ON DELETE RESTRICT
 );
 
@@ -130,7 +112,6 @@ ON public.orders (restaurant_id, branch_id, status, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_orders_created_at
 ON public.orders (restaurant_id, created_at DESC);
-
 
 -- 5. ORDER ITEMS
 CREATE TABLE IF NOT EXISTS public.order_items (
@@ -144,14 +125,11 @@ CREATE TABLE IF NOT EXISTS public.order_items (
   line_total numeric(12,2) NOT NULL CHECK (line_total >= 0),
   notes text,
   created_at timestamptz NOT NULL DEFAULT now(),
-
   UNIQUE (id, restaurant_id),
-
   CONSTRAINT fk_order_item_order
     FOREIGN KEY (order_id, restaurant_id)
     REFERENCES public.orders (id, restaurant_id)
     ON DELETE CASCADE,
-
   CONSTRAINT fk_order_item_menu
     FOREIGN KEY (menu_item_id, restaurant_id)
     REFERENCES public.menu_items (id, restaurant_id)
@@ -161,23 +139,17 @@ CREATE TABLE IF NOT EXISTS public.order_items (
 CREATE INDEX IF NOT EXISTS idx_order_items_order
 ON public.order_items (restaurant_id, order_id);
 
-
 -- 6. ENABLE AND FORCE TENANT RLS
 ALTER TABLE public.menu_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.menu_categories FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE public.menu_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.menu_items FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE public.dining_tables ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dining_tables FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items FORCE ROW LEVEL SECURITY;
-
 
 -- 7. TENANT ISOLATION POLICIES
 DROP POLICY IF EXISTS tenant_isolation ON public.menu_categories;
@@ -209,7 +181,6 @@ CREATE POLICY tenant_isolation ON public.order_items
 FOR ALL TO public
 USING (restaurant_id = public.current_tenant_id())
 WITH CHECK (restaurant_id = public.current_tenant_id());
-
 
 -- 8. RUNTIME ROLE PRIVILEGES
 GRANT SELECT, INSERT, UPDATE, DELETE ON
