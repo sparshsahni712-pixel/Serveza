@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS public.menu_categories (
   updated_at timestamptz NOT NULL DEFAULT now(),
 
   UNIQUE (id, restaurant_id),
-  UNIQUE (restaurant_id, name)
+UNIQUE (id, branch_id, restaurant_id),
+UNIQUE (branch_id, table_code),
 );
 
 CREATE INDEX IF NOT EXISTS idx_menu_categories_restaurant
@@ -70,10 +71,10 @@ CREATE TABLE IF NOT EXISTS public.dining_tables (
   UNIQUE (id, restaurant_id),
   UNIQUE (branch_id, table_code),
 
-  CONSTRAINT fk_dining_table_branch
-    FOREIGN KEY (branch_id, restaurant_id)
-    REFERENCES public.branches (id, restaurant_id)
-    ON DELETE RESTRICT
+  CONSTRAINT fk_order_dining_table
+  FOREIGN KEY (dining_table_id, branch_id, restaurant_id)
+  REFERENCES public.dining_tables (id, branch_id, restaurant_id)
+  ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS idx_dining_tables_branch
