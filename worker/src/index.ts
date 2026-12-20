@@ -112,7 +112,273 @@ async fetch(
           headers,
         })
       }
+      // Accept a restaurant invitation
+      if (url.pathname === '/api/tenant/invitations/accept') {
+        if (request.method !== 'POST') {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
 
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const UUID_PATTERN =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+        if (!UUID_PATTERN.test(restaurantId)) {
+          return json({ error: 'Valid restaurant ID is required' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const token = (body as { token?: unknown }).token
+
+        if (
+          typeof token !== 'string' ||
+          !/^[0-9a-f]{64}$/i.test(token)
+        ) {
+          return json({ error: 'Valid invitation token is required' }, 400, cors)
+        }
+
+        // Read the authenticated user's canonical email and verification
+        // status from Better Auth's user table, not from request data.
+        const users = await dbSql`
+          select email, email_verified
+          from "user"
+          where id = ${userId}
+          limit 1
+        `
+
+        if (users.length === 0) {
+          return json({ error: 'Authenticated user not found' }, 401, cors)
+        }
+
+        if (users[0].email_verified !== true) {
+          return json({ error: 'Verify your email before accepting an invitation' }, 403, cors)
+        }
+
+        const userEmail = String(users[0].email).trim().toLowerCase()
+
+        const digest = await crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(token),
+        )
+
+        const tokenHash = Array.from(new Uint8Array(digest))
+          .map((byte) => byte.toString(16).padStart(2, '0'))
+          .join('')
+
+        try {
+          const result = await dbSql.begin(async (tx) => {
+            // Establish tenant context before querying RLS-protected tables.
+            await tx`
+              select set_config(
+                'app.current_tenant_id',
+                ${restaurantId},
+                true
+              )
+            `
+
+            // Lock the invitation so it cannot be accepted concurrently.
+            const invitations = await tx`
+              select
+                id,
+                email,
+                status,
+                invited_by_user_id,
+                expires_at,
+                expires_at <= now() as is_expired
+              from invitations
+              where restaurant_id = ${restaurantId}::uuid
+                and token_hash = ${tokenHash}
+              limit 1
+              for update
+            `
+
+            if (invitations.length === 0) {
+              return { kind: 'not_found' as const }
+            }
+
+            const invitation = invitations[0]
+
+            if (invitation.status !== 'pending') {
+              return { kind: 'unavailable' as const }
+            }
+
+            if (invitation.is_expired === true) {
+              await tx`
+                update invitations
+                set status = 'expired'
+                where id = ${invitation.id}::uuid
+                  and restaurant_id = ${restaurantId}::uuid
+                  and status = 'pending'
+              `
+
+              return { kind: 'expired' as const }
+            }
+
+            if (
+              String(invitation.email).trim().toLowerCase() !== userEmail
+            ) {
+              return { kind: 'email_mismatch' as const }
+            }
+
+            // The unique restaurant/user constraint also protects against
+            // duplicate memberships.
+            const existingMembership = await tx`
+              select id
+              from restaurant_memberships
+              where restaurant_id = ${restaurantId}::uuid
+                and user_id = ${userId}
+              limit 1
+            `
+
+            if (existingMembership.length > 0) {
+              return { kind: 'already_member' as const }
+            }
+
+            // Resolve Staff only within this exact restaurant.
+            const staffRoles = await tx`
+              select id
+              from roles
+              where restaurant_id = ${restaurantId}::uuid
+                and lower(name) = 'staff'
+                and is_system = true
+              limit 1
+            `
+
+            if (staffRoles.length === 0) {
+              return { kind: 'staff_role_missing' as const }
+            }
+
+            const membershipId = crypto.randomUUID()
+
+            await tx`
+              insert into restaurant_memberships (
+                id,
+                restaurant_id,
+                user_id,
+                status,
+                joined_at
+              )
+              values (
+                ${membershipId}::uuid,
+                ${restaurantId}::uuid,
+                ${userId},
+                'active',
+                now()
+              )
+            `
+
+            await tx`
+              insert into membership_roles (
+                id,
+                restaurant_id,
+                membership_id,
+                role_id,
+                assigned_by_user_id
+              )
+              values (
+                ${crypto.randomUUID()}::uuid,
+                ${restaurantId}::uuid,
+                ${membershipId}::uuid,
+                ${staffRoles[0].id}::uuid,
+                ${invitation.invited_by_user_id}
+              )
+            `
+
+            const accepted = await tx`
+              update invitations
+              set
+                status = 'accepted',
+                accepted_by_user_id = ${userId}
+              where id = ${invitation.id}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+                and status = 'pending'
+              returning id
+            `
+
+            if (accepted.length === 0) {
+              throw new Error('Invitation acceptance could not be completed')
+            }
+
+            return {
+              kind: 'accepted' as const,
+              membershipId,
+            }
+          })
+
+          if (result.kind === 'not_found') {
+            return json({ error: 'Invitation not found' }, 404, cors)
+          }
+
+          if (result.kind === 'unavailable') {
+            return json({ error: 'Invitation is no longer available' }, 410, cors)
+          }
+
+          if (result.kind === 'expired') {
+            return json({ error: 'Invitation has expired' }, 410, cors)
+          }
+
+          if (result.kind === 'email_mismatch') {
+            return json({ error: 'This invitation belongs to a different email address' }, 403, cors)
+          }
+
+          if (result.kind === 'already_member') {
+            return json({ error: 'You are already a member of this restaurant' }, 409, cors)
+          }
+
+          if (result.kind === 'staff_role_missing') {
+            return json({ error: 'Default Staff role is not configured for this restaurant' }, 409, cors)
+          }
+
+          return json({
+            success: true,
+            message: 'Invitation accepted successfully',
+            membershipId: result.membershipId,
+          }, 200, cors)
+        } catch (error) {
+          const dbError = error as {
+            code?: string
+            cause?: { code?: string }
+          }
+
+          const code = dbError.code ?? dbError.cause?.code
+
+          if (code === '23505') {
+            return json({
+              error: 'A membership already exists or this invitation was already accepted',
+            }, 409, cors)
+          }
+
+          throw error
+        }
+      }
       // Restaurant invitation APIs
       if (url.pathname === '/api/tenant/invitations') {
         const session = await auth.api.getSession({
