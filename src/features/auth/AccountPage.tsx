@@ -15,8 +15,9 @@ export function AccountPage() {
 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-    const [verificationBusy, setVerificationBusy] = useState(false)
+  const [verificationBusy, setVerificationBusy] = useState(false)
   const [verificationMessage, setVerificationMessage] = useState('')
+
   const [restaurantId, setRestaurantId] = useState(() => {
     try {
       return localStorage.getItem('serveza.restaurantId') ?? ''
@@ -24,53 +25,79 @@ export function AccountPage() {
       return ''
     }
   })
+
+  const [pendingInviteToken, setPendingInviteToken] = useState(() => {
+    try {
+      return sessionStorage.getItem('serveza.pendingInviteToken') ?? ''
+    } catch {
+      return ''
+    }
+  })
+
+  const [pendingInviteRestaurantId, setPendingInviteRestaurantId] = useState(() => {
+    try {
+      return sessionStorage.getItem('serveza.pendingInviteRestaurantId') ?? ''
+    } catch {
+      return ''
+    }
+  })
+
+  const [inviteBusy, setInviteBusy] = useState(false)
+  const [inviteMessage, setInviteMessage] = useState('')
+
   const [roleManageBusy, setRoleManageBusy] = useState(false)
-const [roleManageMessage, setRoleManageMessage] = useState('')
+  const [roleManageMessage, setRoleManageMessage] = useState('')
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
-const [branchTestBusy, setBranchTestBusy] = useState(false)
+
+  const [branchTestBusy, setBranchTestBusy] = useState(false)
+  const [branchTestMessage, setBranchTestMessage] = useState('')
+
   const [memberTestBusy, setMemberTestBusy] = useState(false)
+  const [memberTestMessage, setMemberTestMessage] = useState('')
+
   const [invitationTestBusy, setInvitationTestBusy] = useState(false)
-const [invitationTestMessage, setInvitationTestMessage] = useState('')
-const [memberTestMessage, setMemberTestMessage] = useState('')
+  const [invitationTestMessage, setInvitationTestMessage] = useState('')
+
   const [roleTestBusy, setRoleTestBusy] = useState(false)
-const [roleTestMessage, setRoleTestMessage] = useState('')
-const [branchTestMessage, setBranchTestMessage] = useState('')
+  const [roleTestMessage, setRoleTestMessage] = useState('')
+
   const testBranchAccess = async () => {
-  setBranchTestBusy(true)
-  setBranchTestMessage('')
+    setBranchTestBusy(true)
+    setBranchTestMessage('')
 
-  try {
-    const response = await fetch(
-      new URL('/api/tenant/branches', API_BASE_URL),
-      {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'X-Restaurant-Id': restaurantId.trim(),
-        },
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/branches', API_BASE_URL),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+        }
+      )
+
+      const payload = await response.json() as {
+        branches?: unknown[]
+        error?: string
       }
-    )
 
-    const payload = await response.json() as {
-      branches?: unknown[]
-      error?: string
+      if (!response.ok) {
+        setBranchTestMessage(payload.error || 'Branch access denied.')
+        return
+      }
+
+      setBranchTestMessage(
+        `Success! Branch access verified. Found ${payload.branches?.length ?? 0} branches.`
+      )
+    } catch {
+      setBranchTestMessage('Could not reach Serveza API.')
+    } finally {
+      setBranchTestBusy(false)
     }
-
-    if (!response.ok) {
-      setBranchTestMessage(payload.error || 'Branch access denied.')
-      return
-    }
-
-    setBranchTestMessage(
-      `Success! Branch access verified. Found ${payload.branches?.length ?? 0} branches.`
-    )
-  } catch {
-    setBranchTestMessage('Could not reach Serveza API.')
-  } finally {
-    setBranchTestBusy(false)
   }
-  }
-    const testBranchManage = async () => {
+
+  const testBranchManage = async () => {
     setBranchTestBusy(true)
     setBranchTestMessage('')
 
@@ -113,8 +140,9 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     } finally {
       setBranchTestBusy(false)
     }
-    }
-    const testRestaurantManage = async () => {
+  }
+
+  const testRestaurantManage = async () => {
     setBusy(true)
     setMessage('')
 
@@ -151,8 +179,9 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     } finally {
       setBusy(false)
     }
-    }
-    const testMemberView = async () => {
+  }
+
+  const testMemberView = async () => {
     setMemberTestBusy(true)
     setMemberTestMessage('')
 
@@ -190,86 +219,88 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
     } finally {
       setMemberTestBusy(false)
     }
-    }
+  }
+
   const testInvitationManage = async () => {
-  setInvitationTestBusy(true)
-  setInvitationTestMessage('')
+    setInvitationTestBusy(true)
+    setInvitationTestMessage('')
 
-  try {
-    const response = await fetch(
-      new URL('/api/tenant/invitations', API_BASE_URL),
-      {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'X-Restaurant-Id': restaurantId.trim(),
-        },
-      }
-    )
-
-    const payload = await response.json() as {
-      invitations?: unknown[]
-      count?: number
-      error?: string
-    }
-
-    if (!response.ok) {
-      setInvitationTestMessage(
-        payload.error || 'Invitation access denied.'
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/invitations', API_BASE_URL),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+        }
       )
-      return
-    }
 
-    setInvitationTestMessage(
-      `Success! invitation.manage verified. Found ${payload.count ?? 0} invitations.`
-    )
-  } catch {
-    setInvitationTestMessage('Could not reach Serveza API.')
-  } finally {
-    setInvitationTestBusy(false)
-  }
-  }
-  const testRoleView = async () => {
-  setRoleTestBusy(true)
-  setRoleTestMessage('')
-
-  try {
-    const response = await fetch(
-      new URL('/api/tenant/roles', API_BASE_URL),
-      {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'X-Restaurant-Id': restaurantId.trim(),
-        },
+      const payload = await response.json() as {
+        invitations?: unknown[]
+        count?: number
+        error?: string
       }
-    )
 
-    const payload = await response.json() as {
-      roles?: Array<{
-        id: string
-        name: string
-        permissions: string[]
-      }>
-      count?: number
-      error?: string
+      if (!response.ok) {
+        setInvitationTestMessage(
+          payload.error || 'Invitation access denied.'
+        )
+        return
+      }
+
+      setInvitationTestMessage(
+        `Success! invitation.manage verified. Found ${payload.count ?? 0} invitations.`
+      )
+    } catch {
+      setInvitationTestMessage('Could not reach Serveza API.')
+    } finally {
+      setInvitationTestBusy(false)
     }
+  }
 
-    if (!response.ok) {
-      setRoleTestMessage(payload.error || 'Role access denied.')
-      return
+  const testRoleView = async () => {
+    setRoleTestBusy(true)
+    setRoleTestMessage('')
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/roles', API_BASE_URL),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Restaurant-Id': restaurantId.trim(),
+          },
+        }
+      )
+
+      const payload = await response.json() as {
+        roles?: Array<{
+          id: string
+          name: string
+          permissions: string[]
+        }>
+        count?: number
+        error?: string
+      }
+
+      if (!response.ok) {
+        setRoleTestMessage(payload.error || 'Role access denied.')
+        return
+      }
+
+      setRoleTestMessage(
+        `Success! role.view verified. Found ${payload.count ?? 0} roles.`
+      )
+    } catch {
+      setRoleTestMessage('Could not reach Serveza API.')
+    } finally {
+      setRoleTestBusy(false)
     }
+  }
 
-    setRoleTestMessage(
-      `Success! role.view verified. Found ${payload.count ?? 0} roles.`
-    )
-  } catch {
-    setRoleTestMessage('Could not reach Serveza API.')
-  } finally {
-    setRoleTestBusy(false)
-  }
-  }
-  
   const testRoleManage = async () => {
     setRoleManageBusy(true)
     setRoleManageMessage('')
@@ -313,7 +344,7 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setRoleManageBusy(false)
     }
   }
-  
+
   const verifyRestaurant = async () => {
     setBusy(true)
     setMessage('')
@@ -359,6 +390,75 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setBusy(false)
     }
   }
+
+  const acceptStaffInvitation = async () => {
+    if (!session?.user.emailVerified) {
+      setInviteMessage(
+        'Please verify your email before accepting the invitation.'
+      )
+      return
+    }
+
+    if (!pendingInviteToken || !pendingInviteRestaurantId) {
+      setInviteMessage('Invitation details are missing. Please register again using your invitation.')
+      return
+    }
+
+    setInviteBusy(true)
+    setInviteMessage('')
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/invitations/accept', API_BASE_URL),
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': pendingInviteRestaurantId,
+          },
+          body: JSON.stringify({
+            token: pendingInviteToken,
+          }),
+        }
+      )
+
+      const payload = await response.json() as {
+        success?: boolean
+        error?: string
+      }
+
+      if (!response.ok || !payload.success) {
+        setInviteMessage(
+          payload.error || 'Could not accept the invitation.'
+        )
+        return
+      }
+
+      try {
+        localStorage.setItem(
+          'serveza.restaurantId',
+          pendingInviteRestaurantId
+        )
+        sessionStorage.removeItem('serveza.pendingInviteToken')
+        sessionStorage.removeItem('serveza.pendingInviteRestaurantId')
+      } catch {
+        // Storage is optional.
+      }
+
+      setRestaurantId(pendingInviteRestaurantId)
+      setPendingInviteToken('')
+      setPendingInviteRestaurantId('')
+      setInviteMessage(
+        'Invitation accepted! You have joined the restaurant as Staff.'
+      )
+    } catch {
+      setInviteMessage('Could not reach Serveza API.')
+    } finally {
+      setInviteBusy(false)
+    }
+  }
+
   const resendVerificationEmail = async () => {
     setVerificationBusy(true)
     setVerificationMessage('')
@@ -385,6 +485,7 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setVerificationBusy(false)
     }
   }
+
   const logout = async () => {
     setBusy(true)
     setMessage('')
@@ -434,7 +535,38 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       <p className="text-sm text-taupe">
         {session.user.email}
       </p>
-      
+
+      {pendingInviteToken && pendingInviteRestaurantId && (
+        <section className="space-y-3 rounded-card border border-sand bg-ivory p-4">
+          <h2 className="text-lg">Join restaurant as Staff</h2>
+
+          <p className="text-sm text-taupe">
+            You have a pending staff invitation. Verify your email first,
+            then accept the invitation.
+          </p>
+
+          {!session.user.emailVerified && (
+            <p className="text-sm text-terracotta">
+              Email verification is required before accepting.
+            </p>
+          )}
+
+          <Button
+            onClick={acceptStaffInvitation}
+            loading={inviteBusy}
+            disabled={inviteBusy || !session.user.emailVerified}
+          >
+            Accept staff invitation
+          </Button>
+
+          {inviteMessage && (
+            <p role="status" className="text-sm text-taupe">
+              {inviteMessage}
+            </p>
+          )}
+        </section>
+      )}
+
       {!session.user.emailVerified && (
         <div className="space-y-2">
           <Button
@@ -452,7 +584,7 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
           )}
         </div>
       )}
-      
+
       <section className="space-y-3 rounded-card border border-sand bg-ivory p-4">
         <h2 className="text-lg">Restaurant workspace</h2>
 
@@ -497,83 +629,93 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
               Membership verified. Live restaurant operations
               APIs are not connected yet.
             </p>
-<Button
-  onClick={testRoleView}
-  loading={roleTestBusy}
-  disabled={roleTestBusy || !restaurantId.trim() || !restaurant}
->
-  Test role view
-</Button>
-            <Button
-  onClick={testRoleManage}
-  loading={roleManageBusy}
-  disabled={roleManageBusy || !restaurant}
->
-  Test role management
-</Button>
 
-{roleManageMessage && (
-  <p role="status" className="text-sm text-taupe">
-    {roleManageMessage}
-  </p>
-)}
-
-{roleTestMessage && (
-  <p role="status" className="text-sm text-taupe">
-    {roleTestMessage}
-  </p>
-)}
-<Button
-  onClick={testBranchAccess}
-  loading={branchTestBusy}
-  disabled={branchTestBusy || !restaurantId.trim()}
->
-  Test branch access
-</Button>
-<Button
-  onClick={testBranchManage}
-  loading={branchTestBusy}
-  disabled={branchTestBusy || !restaurantId.trim()}
->
-  Test branch management
-</Button>
             <Button
-  onClick={testRestaurantManage}
-  loading={busy}
-  disabled={busy || !restaurantId.trim() || !restaurant}
->
-  Test restaurant management
-</Button>
-{branchTestMessage && (
-  <p role="status" className="text-sm text-taupe">
-    {branchTestMessage}
-  </p>
-)}
-      <Button
-  onClick={testMemberView}
-  loading={memberTestBusy}
-  disabled={memberTestBusy || !restaurantId.trim() || !restaurant}
->
-  Test member view
-</Button>  
+              onClick={testRoleView}
+              loading={roleTestBusy}
+              disabled={roleTestBusy || !restaurantId.trim() || !restaurant}
+            >
+              Test role view
+            </Button>
+
+            <Button
+              onClick={testRoleManage}
+              loading={roleManageBusy}
+              disabled={roleManageBusy || !restaurant}
+            >
+              Test role management
+            </Button>
+
+            {roleManageMessage && (
+              <p role="status" className="text-sm text-taupe">
+                {roleManageMessage}
+              </p>
+            )}
+
+            {roleTestMessage && (
+              <p role="status" className="text-sm text-taupe">
+                {roleTestMessage}
+              </p>
+            )}
+
+            <Button
+              onClick={testBranchAccess}
+              loading={branchTestBusy}
+              disabled={branchTestBusy || !restaurantId.trim()}
+            >
+              Test branch access
+            </Button>
+
+            <Button
+              onClick={testBranchManage}
+              loading={branchTestBusy}
+              disabled={branchTestBusy || !restaurantId.trim()}
+            >
+              Test branch management
+            </Button>
+
+            <Button
+              onClick={testRestaurantManage}
+              loading={busy}
+              disabled={busy || !restaurantId.trim() || !restaurant}
+            >
+              Test restaurant management
+            </Button>
+
+            {branchTestMessage && (
+              <p role="status" className="text-sm text-taupe">
+                {branchTestMessage}
+              </p>
+            )}
+
+            <Button
+              onClick={testMemberView}
+              loading={memberTestBusy}
+              disabled={memberTestBusy || !restaurantId.trim() || !restaurant}
+            >
+              Test member view
+            </Button>
+
             {memberTestMessage && (
-  <p role="status" className="text-sm text-taupe">
-    {memberTestMessage}
-  </p>
-)}
-            <Button
-  onClick={testInvitationManage}
-  loading={invitationTestBusy}
-  disabled={invitationTestBusy || !restaurantId.trim() || !restaurant}
->
-  Test invitation manage
-</Button>
+              <p role="status" className="text-sm text-taupe">
+                {memberTestMessage}
+              </p>
+            )}
 
-{invitationTestMessage && (
-  <p role="status" className="text-sm text-taupe">
-    {invitationTestMessage}
-  </p>
-)}
+            <Button
+              onClick={testInvitationManage}
+              loading={invitationTestBusy}
+              disabled={invitationTestBusy || !restaurantId.trim() || !restaurant}
+            >
+              Test invitation manage
+            </Button>
+
+            {invitationTestMessage && (
+              <p role="status" className="text-sm text-taupe">
+                {invitationTestMessage}
+              </p>
+            )}
+
             <Link
               to="/demo/admin"
               className="mt-3 inline-block text-terracotta"
