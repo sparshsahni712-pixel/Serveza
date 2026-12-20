@@ -1,0 +1,175 @@
+
+import { useEffect, useState } from 'react'
+import { API_BASE_URL } from '../../lib/auth-client'
+import { Button } from '../../components/ui/Button'
+import { Input } from '../../components/ui/Input'
+
+type Invitation = {
+  id: string
+  email: string
+  status: string
+  expires_at: string
+  created_at: string
+}
+
+export function StaffPage() {
+  const [email, setEmail] = useState('')
+  const [invitations, setInvitations] = useState<Invitation[]>([])
+  const [inviteToken, setInviteToken] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const restaurantId = localStorage.getItem('serveza.restaurantId') || ''
+
+  const loadInvitations = async () => {
+    if (!restaurantId) {
+      setError('Restaurant workspace not found. Please sign in again.')
+      return
+    }
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/invitations', API_BASE_URL),
+        {
+          credentials: 'include',
+          headers: { 'X-Restaurant-Id': restaurantId },
+        },
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not load invitations')
+      }
+
+      setInvitations(data.invitations || [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load staff')
+    }
+  }
+
+  useEffect(() => {
+    void loadInvitations()
+  }, [])
+
+  const createInvitation = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    setInviteToken('')
+
+    if (!restaurantId) {
+      setError('Restaurant workspace not found. Please sign in again.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const response = await fetch(
+        new URL('/api/tenant/invitations', API_BASE_URL),
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId,
+          },
+          body: JSON.stringify({ email }),
+        },
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Invitation could not be created')
+      }
+
+      setInviteToken(data.inviteToken)
+      setMessage('Invitation created. Copy the token and share it securely with the staff member.')
+      setEmail('')
+      await loadInvitations()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invitation failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl">Staff management</h1>
+        <p className="mt-2 text-sm text-taupe">
+          Invite staff members to your restaurant workspace.
+        </p>
+      </div>
+
+      <form onSubmit={createInvitation} className="max-w-xl space-y-4">
+        <Input
+          label="Staff email address"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={event => setEmail(event.target.value)}
+          required
+        />
+
+        <Button type="submit" loading={loading}>
+          Create staff invitation
+        </Button>
+      </form>
+
+      {error && (
+        <p role="alert" className="text-sm text-terracotta">{error}</p>
+      )}
+
+      {message && (
+        <p role="status" className="text-sm text-green-700">{message}</p>
+      )}
+
+      {inviteToken && (
+        <div className="max-w-xl rounded-card border border-taupe/30 p-4 space-y-3">
+          <h2 className="font-semibold">Invitation token</h2>
+          <p className="text-sm text-taupe">
+            This token is shown only once. Share it only with the invited email address.
+          </p>
+          <code className="block break-all text-sm">{inviteToken}</code>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              void navigator.clipboard.writeText(inviteToken)
+            }}
+          >
+            Copy token
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        <h2 className="text-xl">Invitations</h2>
+
+        {invitations.length === 0 ? (
+          <p className="text-sm text-taupe">No invitations found.</p>
+        ) : (
+          invitations.map(invitation => (
+            <div
+              key={invitation.id}
+              className="rounded-card border border-taupe/30 p-4"
+            >
+              <p className="font-medium">{invitation.email}</p>
+              <p className="mt-1 text-sm text-taupe">
+                Status: {invitation.status}
+              </p>
+              <p className="text-xs text-taupe">
+                Expires: {new Date(invitation.expires_at).toLocaleString()}
+              </p>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
