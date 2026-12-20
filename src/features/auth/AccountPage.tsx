@@ -191,6 +191,44 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
       setMemberTestBusy(false)
     }
     }
+  const testInvitationManage = async () => {
+  setInvitationTestBusy(true)
+  setInvitationTestMessage('')
+
+  try {
+    const response = await fetch(
+      new URL('/api/tenant/invitations', API_BASE_URL),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Restaurant-Id': restaurantId.trim(),
+        },
+      }
+    )
+
+    const payload = await response.json() as {
+      invitations?: unknown[]
+      count?: number
+      error?: string
+    }
+
+    if (!response.ok) {
+      setInvitationTestMessage(
+        payload.error || 'Invitation access denied.'
+      )
+      return
+    }
+
+    setInvitationTestMessage(
+      `Success! invitation.manage verified. Found ${payload.count ?? 0} invitations.`
+    )
+  } catch {
+    setInvitationTestMessage('Could not reach Serveza API.')
+  } finally {
+    setInvitationTestBusy(false)
+  }
+  }
   const testRoleView = async () => {
   setRoleTestBusy(true)
   setRoleTestMessage('')
@@ -521,6 +559,19 @@ const [branchTestMessage, setBranchTestMessage] = useState('')
             {memberTestMessage && (
   <p role="status" className="text-sm text-taupe">
     {memberTestMessage}
+  </p>
+)}
+            <Button
+  onClick={testInvitationManage}
+  loading={invitationTestBusy}
+  disabled={invitationTestBusy || !restaurantId.trim() || !restaurant}
+>
+  Test invitation manage
+</Button>
+
+{invitationTestMessage && (
+  <p role="status" className="text-sm text-taupe">
+    {invitationTestMessage}
   </p>
 )}
             <Link
