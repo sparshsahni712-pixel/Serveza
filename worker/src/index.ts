@@ -38,7 +38,11 @@ function json(data: unknown, status = 200, headers?: HeadersInit) {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async fetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
     const origin = request.headers.get('Origin') ?? ''
     const cors = corsHeaders(origin, env.APP_ORIGIN)
     const url = new URL(request.url)
@@ -94,7 +98,7 @@ export default {
       }
 
       const db = drizzle(dbSql, { schema: authSchema })
-      const auth = createAuth(env, db)
+      const auth = createAuth(env, db, ctx)
 
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
