@@ -88,13 +88,19 @@ async fetch(
       const dbSql = sql
 
       if (url.pathname === '/api/db-health' && request.method === 'GET') {
-        await dbSql`SELECT 1 AS test`
+  const identity = await dbSql`
+    SELECT
+      current_user AS database_user,
+      current_database() AS database_name
+  `
 
-        return json({
-          ok: true,
-          database: 'connected',
-          environment: 'preview',
-        }, 200, cors)
+  return json({
+    ok: true,
+    database: 'connected',
+    environment: 'preview',
+    databaseUser: identity[0]?.database_user ?? null,
+    databaseName: identity[0]?.database_name ?? null,
+  }, 200, cors)
       }
 
       const db = drizzle(dbSql, { schema: authSchema })
