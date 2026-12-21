@@ -14,7 +14,11 @@ export type PermissionKey =
   | 'role.manage'
   | 'invitation.manage'
   | 'audit.view'
-
+  | 'menu.view'
+  | 'menu.manage'
+  | 'order.view'
+  | 'order.manage'
+  | 'kitchen.update'
 type AuthorizationInput = {
   sql: SqlClient
   userId: string
