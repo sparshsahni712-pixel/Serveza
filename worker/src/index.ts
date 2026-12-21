@@ -1409,6 +1409,862 @@ async fetch(
         return json({ error: 'Method not allowed' }, 405, cors)
       }
       
+      // Phase 3: Menu Categories API
+      if (url.pathname === '/api/tenant/menu/categories') {
+        if (!['GET', 'POST'].includes(request.method)) {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        // List menu categories
+        if (request.method === 'GET') {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'menu.view',
+            },
+            async (tx) => {
+              return await tx`
+                select
+                  id,
+                  name,
+                  description,
+                  sort_order,
+                  is_active,
+                  created_at,
+                  updated_at
+                from menu_categories
+                where restaurant_id = ${restaurantId}::uuid
+                order by sort_order asc, name asc
+              `
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          return json({
+            categories: result.value,
+            count: result.value.length,
+          }, 200, cors)
+        }
+
+        // Create a menu category
+        if (request.method === 'POST') {
+          const rawBody = await request.text()
+
+          if (rawBody.length > 4096) {
+            return json({ error: 'Request body is too large' }, 413, cors)
+          }
+
+          let body: unknown
+
+          try {
+            body = JSON.parse(rawBody)
+          } catch {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return json({ error: 'Valid JSON is required' }, 400, cors)
+          }
+
+          const input = body as {
+            name?: unknown
+            description?: unknown
+            sortOrder?: unknown
+          }
+
+          const name =
+            typeof input.name === 'string' ? input.name.trim() : ''
+
+          const description =
+            input.description === undefined || input.description === null
+              ? null
+              : typeof input.description === 'string'
+                ? input.description.trim()
+                : undefined
+
+          const sortOrder =
+            input.sortOrder === undefined ? 0 : input.sortOrder
+
+          if (name.length < 2 || name.length > 100) {
+            return json({
+              error: 'Category name must be 2–100 characters',
+            }, 400, cors)
+          }
+
+          if (
+            description === undefined ||
+            (description !== null && description.length > 1000)
+          ) {
+            return json({
+              error: 'Description must be a string up to 1000 characters',
+            }, 400, cors)
+          }
+
+          if (
+            typeof sortOrder !== 'number' ||
+            !Number.isInteger(sortOrder) ||
+            sortOrder < 0 ||
+            sortOrder > 100000
+          ) {
+            return json({
+              error: 'Sort order must be an integer between 0 and 100000',
+            }, 400, cors)
+          }
+
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'menu.manage',
+            },
+            async (tx) => {
+              const rows = await tx`
+                insert into menu_categories (
+                  restaurant_id,
+                  name,
+                  description,
+                  sort_order
+                )
+                values (
+                  ${restaurantId}::uuid,
+                  ${name},
+                  ${description},
+                  ${sortOrder}
+                )
+                on conflict (restaurant_id, name) do nothing
+                returning
+                  id,
+                  name,
+                  description,
+                  sort_order,
+                  is_active,
+                  created_at,
+                  updated_at
+              `
+
+              return rows[0] ?? null
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          if (!result.value) {
+            return json({
+              error: 'A category with this name already exists',
+            }, 409, cors)
+          }
+
+          return json({
+            success: true,
+            category: result.value,
+          }, 201, cors)
+        }
+      }
+      
+      // PATCH /api/tenant/menu/categories/:categoryId
+      if (
+        url.pathname.startsWith('/api/tenant/menu/categories/') &&
+        request.method === 'PATCH'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const categoryId = url.pathname.split('/').pop() ?? ''
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId)) {
+          return json({ error: 'Invalid category ID' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'A valid JSON request body is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'A valid JSON request body is required' }, 400, cors)
+        }
+
+        const input = body as {
+          name?: unknown
+          description?: unknown
+          sortOrder?: unknown
+          isActive?: unknown
+        }
+
+        const has = (key: string) =>
+          Object.prototype.hasOwnProperty.call(input, key)
+
+        const name = has('name') && typeof input.name === 'string'
+          ? input.name.trim()
+          : undefined
+
+        const description = input.description === null
+          ? null
+          : typeof input.description === 'string'
+            ? input.description.trim()
+            : undefined
+
+        const sortOrder = input.sortOrder
+        const isActive = input.isActive
+
+        if (has('name') && (!name || name.length < 2 || name.length > 100)) {
+          return json({ error: 'Category name must be 2–100 characters' }, 400, cors)
+        }
+
+        if (has('description') &&
+          (description === undefined || (description !== null && description.length > 1000))) {
+          return json({ error: 'Invalid description' }, 400, cors)
+        }
+
+        if (has('sortOrder') &&
+          (!Number.isInteger(sortOrder) || (sortOrder as number) < 0 || (sortOrder as number) > 100000)) {
+          return json({ error: 'Invalid sort order' }, 400, cors)
+        }
+
+        if (has('isActive') && typeof isActive !== 'boolean') {
+          return json({ error: 'isActive must be true or false' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'menu.manage',
+          },
+          async (tx) => {
+            const rows = await tx`
+              update menu_categories
+              set
+                name = coalesce(${name ?? null}, name),
+                description = case
+                  when ${has('description')} then ${description ?? null}
+                  else description
+                end,
+                sort_order = coalesce(${sortOrder ?? null}, sort_order),
+                is_active = coalesce(${isActive ?? null}, is_active),
+                updated_at = now()
+              where id = ${categoryId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+              returning id, name, description, sort_order, is_active,
+                        created_at, updated_at
+            `
+
+            return rows[0] ?? null
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (!result.value) {
+          return json({ error: 'Category not found' }, 404, cors)
+        }
+
+        return json({ category: result.value }, 200, cors)
+      }
+
+      // DELETE /api/tenant/menu/categories/:categoryId
+      if (
+        url.pathname.startsWith('/api/tenant/menu/categories/') &&
+        request.method === 'DELETE'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const categoryId = url.pathname.split('/').pop() ?? ''
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId)) {
+          return json({ error: 'Invalid category ID' }, 400, cors)
+        }
+
+        try {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'menu.manage',
+            },
+            async (tx) => {
+              const rows = await tx`
+                delete from menu_categories
+                where id = ${categoryId}::uuid
+                  and restaurant_id = ${restaurantId}::uuid
+                returning id
+              `
+
+              return rows[0] ?? null
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          if (!result.value) {
+            return json({ error: 'Category not found' }, 404, cors)
+          }
+
+          return json({ success: true, deletedCategoryId: result.value.id }, 200, cors)
+        } catch (error) {
+          const dbError = error as { code?: string }
+
+          if (dbError.code === '23503') {
+            return json(
+              { error: 'Cannot delete a category that still contains menu items' },
+              409,
+              cors,
+            )
+          }
+
+          throw error
+        }
+      }
+      
+      // GET /api/tenant/menu/items
+      if (
+        url.pathname === '/api/tenant/menu/items' &&
+        request.method === 'GET'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const categoryId = url.searchParams.get('categoryId')
+        const search = (url.searchParams.get('search') ?? '').trim()
+
+        if (search.length > 100) {
+          return json({ error: 'Search must be 100 characters or less' }, 400, cors)
+        }
+
+        if (
+          categoryId &&
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId)
+        ) {
+          return json({ error: 'Invalid category ID' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'menu.view',
+          },
+          async (tx) => {
+            return await tx`
+              select
+                mi.id,
+                mi.category_id,
+                mc.name as category_name,
+                mi.name,
+                mi.description,
+                mi.price,
+                mi.image_url,
+                mi.is_available,
+                mi.preparation_time_minutes,
+                mi.created_at,
+                mi.updated_at
+              from menu_items mi
+              left join menu_categories mc
+                on mc.id = mi.category_id
+                and mc.restaurant_id = mi.restaurant_id
+              where mi.restaurant_id = ${restaurantId}::uuid
+                and (${categoryId}::uuid is null or mi.category_id = ${categoryId}::uuid)
+                and (
+                  ${search} = ''
+                  or mi.name ilike ${'%' + search + '%'}
+                )
+              order by mi.created_at desc
+              limit 200
+            `
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        return json({ items: result.value }, 200, cors)
+      }
+
+      // POST /api/tenant/menu/items
+      if (
+        url.pathname === '/api/tenant/menu/items' &&
+        request.method === 'POST'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const input = body as {
+          categoryId?: unknown
+          name?: unknown
+          description?: unknown
+          price?: unknown
+          imageUrl?: unknown
+          isAvailable?: unknown
+          preparationTimeMinutes?: unknown
+        }
+
+        const name = typeof input.name === 'string' ? input.name.trim() : ''
+        const description = input.description === undefined || input.description === null
+          ? null
+          : typeof input.description === 'string'
+            ? input.description.trim()
+            : undefined
+
+        const categoryId = input.categoryId === undefined || input.categoryId === null || input.categoryId === ''
+          ? null
+          : input.categoryId
+
+        const imageUrl = input.imageUrl === undefined || input.imageUrl === null || input.imageUrl === ''
+          ? null
+          : input.imageUrl
+
+        const price = input.price
+        const preparationTime = input.preparationTimeMinutes
+        const isAvailable = input.isAvailable === undefined ? true : input.isAvailable
+
+        if (name.length < 2 || name.length > 150) {
+          return json({ error: 'Item name must be 2–150 characters' }, 400, cors)
+        }
+
+        if (
+          description === undefined ||
+          (description !== null && description.length > 2000)
+        ) {
+          return json({ error: 'Invalid description' }, 400, cors)
+        }
+
+        if (
+          typeof price !== 'number' ||
+          !Number.isFinite(price) ||
+          price < 0 ||
+          !/^\d{1,10}(\.\d{1,2})?$/.test(String(price))
+        ) {
+          return json({ error: 'Price must be a non-negative amount with up to 2 decimal places' }, 400, cors)
+        }
+
+        if (
+          categoryId !== null &&
+          (typeof categoryId !== 'string' ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId))
+        ) {
+          return json({ error: 'Invalid category ID' }, 400, cors)
+        }
+
+        if (
+          imageUrl !== null &&
+          (typeof imageUrl !== 'string' ||
+            imageUrl.length > 2048 ||
+            !/^https:\/\//i.test(imageUrl))
+        ) {
+          return json({ error: 'Image URL must be a valid HTTPS URL' }, 400, cors)
+        }
+
+        if (
+          preparationTime !== undefined &&
+          preparationTime !== null &&
+          (!Number.isInteger(preparationTime) ||
+            (preparationTime as number) < 0 ||
+            (preparationTime as number) > 1440)
+        ) {
+          return json({ error: 'Preparation time must be between 0 and 1440 minutes' }, 400, cors)
+        }
+
+        if (typeof isAvailable !== 'boolean') {
+          return json({ error: 'isAvailable must be true or false' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'menu.manage',
+          },
+          async (tx) => {
+            const rows = await tx`
+              insert into menu_items (
+                restaurant_id,
+                category_id,
+                name,
+                description,
+                price,
+                image_url,
+                is_available,
+                preparation_time_minutes
+              )
+              values (
+                ${restaurantId}::uuid,
+                ${categoryId}::uuid,
+                ${name},
+                ${description},
+                ${price},
+                ${imageUrl},
+                ${isAvailable},
+                ${preparationTime ?? null}
+              )
+              returning
+                id,
+                category_id,
+                name,
+                description,
+                price,
+                image_url,
+                is_available,
+                preparation_time_minutes,
+                created_at,
+                updated_at
+            `
+
+            return rows[0]
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        return json({ item: result.value }, 201, cors)
+      }
+      
+      // PATCH /api/tenant/menu/items/:itemId
+      if (
+        url.pathname.startsWith('/api/tenant/menu/items/') &&
+        request.method === 'PATCH'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const itemId = url.pathname.split('/').pop() ?? ''
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(itemId)) {
+          return json({ error: 'Invalid item ID' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const input = body as {
+          categoryId?: unknown
+          name?: unknown
+          description?: unknown
+          price?: unknown
+          imageUrl?: unknown
+          isAvailable?: unknown
+          preparationTimeMinutes?: unknown
+        }
+
+        const has = (key: string) =>
+          Object.prototype.hasOwnProperty.call(input, key)
+
+        if (!Object.keys(input).length) {
+          return json({ error: 'At least one field is required' }, 400, cors)
+        }
+
+        const name = input.name === undefined
+          ? undefined
+          : typeof input.name === 'string'
+            ? input.name.trim()
+            : null
+
+        const description = input.description === undefined
+          ? undefined
+          : input.description === null
+            ? null
+            : typeof input.description === 'string'
+              ? input.description.trim()
+              : undefined
+
+        const categoryId = input.categoryId === undefined
+          ? undefined
+          : input.categoryId === null || input.categoryId === ''
+            ? null
+            : input.categoryId
+
+        const imageUrl = input.imageUrl === undefined
+          ? undefined
+          : input.imageUrl === null || input.imageUrl === ''
+            ? null
+            : input.imageUrl
+
+        const price = input.price
+        const preparationTime = input.preparationTimeMinutes
+        const isAvailable = input.isAvailable
+
+        if (has('name') && (!name || name.length < 2 || name.length > 150)) {
+          return json({ error: 'Item name must be 2–150 characters' }, 400, cors)
+        }
+
+        if (
+          has('description') &&
+          (description === undefined ||
+            (description !== null && description.length > 2000))
+        ) {
+          return json({ error: 'Invalid description' }, 400, cors)
+        }
+
+        if (
+          has('categoryId') &&
+          categoryId !== null &&
+          (typeof categoryId !== 'string' ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId))
+        ) {
+          return json({ error: 'Invalid category ID' }, 400, cors)
+        }
+
+        if (
+          has('price') &&
+          (typeof price !== 'number' ||
+            !Number.isFinite(price) ||
+            price < 0 ||
+            !/^\d{1,10}(\.\d{1,2})?$/.test(String(price)))
+        ) {
+          return json({ error: 'Invalid price' }, 400, cors)
+        }
+
+        if (
+          has('imageUrl') &&
+          imageUrl !== null &&
+          (typeof imageUrl !== 'string' ||
+            imageUrl.length > 2048 ||
+            !/^https:\/\//i.test(imageUrl))
+        ) {
+          return json({ error: 'Image URL must be HTTPS' }, 400, cors)
+        }
+
+        if (
+          has('preparationTimeMinutes') &&
+          preparationTime !== null &&
+          (!Number.isInteger(preparationTime) ||
+            (preparationTime as number) < 0 ||
+            (preparationTime as number) > 1440)
+        ) {
+          return json({ error: 'Preparation time must be between 0 and 1440 minutes' }, 400, cors)
+        }
+
+        if (has('isAvailable') && typeof isAvailable !== 'boolean') {
+          return json({ error: 'isAvailable must be true or false' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'menu.manage',
+          },
+          async (tx) => {
+            const rows = await tx`
+              update menu_items
+              set
+                category_id = case when ${has('categoryId')}
+                  then ${categoryId === undefined ? null : categoryId}::uuid
+                  else category_id end,
+                name = coalesce(${name ?? null}, name),
+                description = case when ${has('description')}
+                  then ${description ?? null}
+                  else description end,
+                price = coalesce(${has('price') ? price as number : null}, price),
+                image_url = case when ${has('imageUrl')}
+                  then ${imageUrl ?? null}
+                  else image_url end,
+                is_available = coalesce(${has('isAvailable') ? isAvailable as boolean : null}, is_available),
+                preparation_time_minutes = case
+                  when ${has('preparationTimeMinutes')}
+                  then ${preparationTime ?? null}
+                  else preparation_time_minutes
+                end,
+                updated_at = now()
+              where id = ${itemId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+              returning
+                id, category_id, name, description, price, image_url,
+                is_available, preparation_time_minutes, created_at, updated_at
+            `
+
+            return rows[0] ?? null
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (!result.value) {
+          return json({ error: 'Menu item not found' }, 404, cors)
+        }
+
+        return json({ item: result.value }, 200, cors)
+      }
+
+      // DELETE /api/tenant/menu/items/:itemId
+      if (
+        url.pathname.startsWith('/api/tenant/menu/items/') &&
+        request.method === 'DELETE'
+      ) {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const itemId = url.pathname.split('/').pop() ?? ''
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(itemId)) {
+          return json({ error: 'Invalid item ID' }, 400, cors)
+        }
+
+        try {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'menu.manage',
+            },
+            async (tx) => {
+              const rows = await tx`
+                delete from menu_items
+                where id = ${itemId}::uuid
+                  and restaurant_id = ${restaurantId}::uuid
+                returning id
+              `
+
+              return rows[0] ?? null
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          if (!result.value) {
+            return json({ error: 'Menu item not found' }, 404, cors)
+          }
+
+          return json({
+            success: true,
+            deletedItemId: result.value.id,
+          }, 200, cors)
+        } catch (error) {
+          const dbError = error as { code?: string }
+
+          if (dbError.code === '23503') {
+            return json({
+              error: 'This menu item is already used in an order and cannot be deleted.',
+            }, 409, cors)
+          }
+
+          throw error
+        }
+      }
+      
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
         const session = await auth.api.getSession({
           headers: request.headers,
