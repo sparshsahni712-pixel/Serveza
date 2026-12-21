@@ -2340,7 +2340,7 @@ async fetch(
               LEFT JOIN order_items oi
                 ON oi.order_id = o.id
                 AND oi.restaurant_id = o.restaurant_id
-                AND oi.branch_id = o.branch_id
+                
               WHERE o.restaurant_id = ${restaurantId}::uuid
                 AND o.branch_id = ${branchId}::uuid
                 AND (${status ?? null}::text IS NULL OR o.status = ${status ?? null})
@@ -2362,7 +2362,7 @@ async fetch(
           )
         }
 
-        return json({ orders: result.data }, 200, cors)
+        return json({ orders: result.value }, 200, cors)
       }
       
       // GET /api/tenant/orders/:orderId
