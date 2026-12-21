@@ -2265,6 +2265,198 @@ async fetch(
         }
       }
       
+      // GET /api/tenant/orders
+      if (url.pathname === '/api/tenant/orders' && request.method === 'GET') {
+        if (!userId) {
+          return json({ error: 'Unauthorized' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id')
+        const branchId = url.searchParams.get('branchId')
+        const status = url.searchParams.get('status')
+        const orderType = url.searchParams.get('orderType')
+
+        const validStatuses = [
+          'pending',
+          'confirmed',
+          'preparing',
+          'ready',
+          'served',
+          'completed',
+          'cancelled',
+        ]
+
+        const validOrderTypes = ['dine_in', 'takeaway', 'delivery']
+
+        if (!restaurantId || !branchId) {
+          return json(
+            { error: 'Restaurant ID and branch ID are required' },
+            400,
+            cors,
+          )
+        }
+
+        const uuidPattern =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+        if (!uuidPattern.test(restaurantId) || !uuidPattern.test(branchId)) {
+          return json({ error: 'Invalid restaurant or branch ID' }, 400, cors)
+        }
+
+        if (status && !validStatuses.includes(status)) {
+          return json({ error: 'Invalid order status' }, 400, cors)
+        }
+
+        if (orderType && !validOrderTypes.includes(orderType)) {
+          return json({ error: 'Invalid order type' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            branchId,
+            permission: 'order.view',
+          },
+          async (tx) => {
+            const rows = await tx`
+              SELECT
+                o.id,
+                o.order_number,
+                o.order_type,
+                o.status,
+                o.customer_name,
+                o.customer_phone,
+                o.subtotal,
+                o.tax_amount,
+                o.discount_amount,
+                o.total_amount,
+                o.notes,
+                o.created_at,
+                o.updated_at,
+                COUNT(oi.id)::int AS item_count
+              FROM orders o
+              LEFT JOIN order_items oi
+                ON oi.order_id = o.id
+                AND oi.restaurant_id = o.restaurant_id
+                AND oi.branch_id = o.branch_id
+              WHERE o.restaurant_id = ${restaurantId}::uuid
+                AND o.branch_id = ${branchId}::uuid
+                AND (${status ?? null}::text IS NULL OR o.status = ${status ?? null})
+                AND (${orderType ?? null}::text IS NULL OR o.order_type = ${orderType ?? null})
+              GROUP BY o.id
+              ORDER BY o.created_at DESC
+              LIMIT 100
+            `
+
+            return rows
+          },
+        )
+
+        if (!result.ok) {
+          return json(
+            { error: result.error },
+            result.status,
+            cors,
+          )
+        }
+
+        return json({ orders: result.data }, 200, cors)
+      }
+      
+      // GET /api/tenant/orders/:orderId
+      if (
+        url.pathname.startsWith('/api/tenant/orders/') &&
+        request.method === 'GET'
+      ) {
+        if (!userId) {
+          return json({ error: 'Unauthorized' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id')
+        const branchId = url.searchParams.get('branchId')
+        const orderId = url.pathname.split('/').pop()
+
+        const uuidPattern =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+        if (
+          !restaurantId ||
+          !branchId ||
+          !orderId ||
+          !uuidPattern.test(restaurantId) ||
+          !uuidPattern.test(branchId) ||
+          !uuidPattern.test(orderId)
+        ) {
+          return json({ error: 'Invalid restaurant, branch or order ID' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            branchId,
+            permission: 'order.view',
+          },
+          async (tx) => {
+            const rows = await tx`
+              SELECT
+                o.id,
+                o.order_number,
+                o.order_type,
+                o.status,
+                o.customer_name,
+                o.customer_phone,
+                o.subtotal,
+                o.tax_amount,
+                o.discount_amount,
+                o.total_amount,
+                o.notes,
+                o.created_at,
+                o.updated_at,
+                COALESCE(
+                  json_agg(
+                    json_build_object(
+                      'id', oi.id,
+                      'menuItemId', oi.menu_item_id,
+                      'itemName', oi.item_name,
+                      'quantity', oi.quantity,
+                      'unitPrice', oi.unit_price,
+                      'totalPrice', oi.total_price,
+                      'notes', oi.notes
+                    )
+                  ) FILTER (WHERE oi.id IS NOT NULL),
+                  '[]'::json
+                ) AS items
+              FROM orders o
+              LEFT JOIN order_items oi
+                ON oi.order_id = o.id
+                AND oi.restaurant_id = o.restaurant_id
+                AND oi.branch_id = o.branch_id
+              WHERE o.id = ${orderId}::uuid
+                AND o.restaurant_id = ${restaurantId}::uuid
+                AND o.branch_id = ${branchId}::uuid
+              GROUP BY o.id
+              LIMIT 1
+            `
+
+            return rows[0] ?? null
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (!result.data) {
+          return json({ error: 'Order not found' }, 404, cors)
+        }
+
+        return json({ order: result.data }, 200, cors)
+      }
+      
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
         const session = await auth.api.getSession({
           headers: request.headers,
