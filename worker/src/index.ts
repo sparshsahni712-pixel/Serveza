@@ -2434,7 +2434,7 @@ async fetch(
                             LEFT JOIN order_items oi
                 ON oi.order_id = o.id
                 AND oi.restaurant_id = o.restaurant_id
-                AND oi.branch_id = o.branch_id
+                AND oi.branch_id = o.id
               WHERE o.id = ${orderId}::uuid
                 AND o.restaurant_id = ${restaurantId}::uuid
                 AND o.branch_id = ${branchId}::uuid
