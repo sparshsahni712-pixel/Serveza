@@ -2267,6 +2267,14 @@ async fetch(
       
       // GET /api/tenant/orders
       if (url.pathname === '/api/tenant/orders' && request.method === 'GET') {
+        const session = await auth.api.getSession({
+  headers: request.headers,
+})
+const userId = session?.user?.id
+
+if (!userId) {
+  return json({ error: 'Unauthorized' }, 401, cors)
+}
         if (!userId) {
           return json({ error: 'Unauthorized' }, 401, cors)
         }
