@@ -1601,7 +1601,7 @@ async fetch(
 
         const slug = `${slugBase}-${restaurantId.slice(0, 8)}`
 
-        const permissions = [
+                const permissions = [
           'restaurant.view',
           'restaurant.manage',
           'branch.view',
@@ -1612,6 +1612,11 @@ async fetch(
           'role.manage',
           'invitation.manage',
           'audit.view',
+          'menu.view',
+          'menu.manage',
+          'order.view',
+          'order.manage',
+          'kitchen.update',
         ]
 
         await dbSql.begin(async (tx) => {
@@ -1665,7 +1670,7 @@ async fetch(
             `
           }
 
-          const grants: Record<string, string[]> = {
+                    const grants: Record<string, string[]> = {
             Owner: permissions,
             Admin: permissions.filter((permission) => permission !== 'audit.view'),
             Manager: [
@@ -1673,7 +1678,18 @@ async fetch(
               'branch.view',
               'member.view',
               'invitation.manage',
+              'menu.view',
+              'order.view',
+              'order.manage',
+              'kitchen.update',
             ],
+            Staff: [
+              'restaurant.view',
+              'branch.view',
+              'order.view',
+              'kitchen.update',
+            ],
+                    }
             Staff: ['restaurant.view', 'branch.view'],
           }
 
