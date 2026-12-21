@@ -2424,15 +2424,15 @@ async fetch(
                       'itemName', oi.item_name,
                       'quantity', oi.quantity,
                       'unitPrice', oi.unit_price,
-                     'totalPrice', oi.line_total,
+                                           'totalPrice', oi.line_total,
                       'notes', oi.notes
                     )
                   ) FILTER (WHERE oi.id IS NOT NULL),
                   '[]'::json
                 ) AS items
               FROM orders o
-              LEFT JOIN order_items oi
-                
+                            LEFT JOIN order_items oi
+                ON oi.order_id = o.id
                 AND oi.restaurant_id = o.restaurant_id
                 AND oi.branch_id = o.branch_id
               WHERE o.id = ${orderId}::uuid
