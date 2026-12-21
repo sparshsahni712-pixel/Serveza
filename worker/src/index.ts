@@ -2424,7 +2424,7 @@ async fetch(
                       'itemName', oi.item_name,
                       'quantity', oi.quantity,
                       'unitPrice', oi.unit_price,
-                      'totalPrice', oi.total_price,
+                     'totalPrice', oi.line_total,
                       'notes', oi.notes
                     )
                   ) FILTER (WHERE oi.id IS NOT NULL),
@@ -2432,7 +2432,7 @@ async fetch(
                 ) AS items
               FROM orders o
               LEFT JOIN order_items oi
-                ON oi.order_id = o.id
+                
                 AND oi.restaurant_id = o.restaurant_id
                 AND oi.branch_id = o.branch_id
               WHERE o.id = ${orderId}::uuid
@@ -2450,11 +2450,11 @@ async fetch(
           return json({ error: result.error }, result.status, cors)
         }
 
-        if (!result.data) {
+        if (!result.value) {
           return json({ error: 'Order not found' }, 404, cors)
         }
 
-        return json({ order: result.data }, 200, cors)
+        return json({ order: result.value }, 200, cors)
       }
       
       if (url.pathname === '/api/tenant/me' && request.method === 'GET') {
