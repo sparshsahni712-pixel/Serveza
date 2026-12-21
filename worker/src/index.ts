@@ -1670,7 +1670,7 @@ async fetch(
             `
           }
 
-                    const grants: Record<string, string[]> = {
+                              const grants: Record<string, string[]> = {
             Owner: permissions,
             Admin: permissions.filter((permission) => permission !== 'audit.view'),
             Manager: [
@@ -1689,9 +1689,7 @@ async fetch(
               'order.view',
               'kitchen.update',
             ],
-                    }
-            Staff: ['restaurant.view', 'branch.view'],
-          }
+                              }
 
           for (const [roleName, keys] of Object.entries(grants)) {
             for (const permissionKey of keys) {
