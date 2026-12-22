@@ -1,12 +1,13 @@
+
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "serveza-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-05",
   "compatibility_flags": ["nodejs_compat"],
-"observability": {
-  "enabled": true
-},
+  "observability": {
+    "enabled": true
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
@@ -14,15 +15,15 @@
     }
   ],
   "previews": {
-  "hyperdrive": [
-    {
-      "binding": "HYPERDRIVE",
-      "id": "88a16295d885441da3080a11c8537105"
+    "hyperdrive": [
+      {
+        "binding": "HYPERDRIVE",
+        "id": "88a16295d885441da3080a11c8537105"
+      }
+    ],
+    "vars": {
+      "BETTER_AUTH_URL": "https://phase-3-restaurant-operations-serveza-api.sparshsahni712.workers.dev",
+      "APP_ORIGIN": "https://phase-3-restaurant-operations-serveza.sparshsahni712.workers.dev"
     }
-  ],
-  "vars": {
-    "BETTER_AUTH_URL": "https://phase-2-rbac-serveza-api.sparshsahni712.workers.dev",
-    "APP_ORIGIN": "https://phase-2-rbac-serveza.sparshsahni712.workers.dev"
   }
-}
 }
