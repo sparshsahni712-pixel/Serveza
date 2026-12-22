@@ -176,9 +176,10 @@ async fetch(
           return json({ error: 'Restaurant not found' }, 404, cors)
         }
 
-        return json(result, 200, {
-          ...Object.fromEntries(cors.entries()),
-          'Cache-Control': 'no-store',
+        const responseHeaders = new Headers(cors)
+responseHeaders.set('Cache-Control', 'no-store')
+
+return json(result, 200, responseHeaders)
         })
       }
 
