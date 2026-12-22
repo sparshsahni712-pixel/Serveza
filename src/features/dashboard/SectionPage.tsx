@@ -5,10 +5,12 @@ import { ScreenPage } from './ScreenPage'
 import { screens } from './screens'
 import { StaffPage } from './StaffPage'
 import { OrdersPage } from './OrdersPage'
+import MenuPage from './MenuPage'
 export function SectionPage() {
   const cfg = useOutletContext<AppConfig>()
   const { section = '' } = useParams()
 if (cfg.key === 'admin' && section === 'orders') return <OrdersPage />
+if (cfg.key === 'admin' && section === 'menu') return <MenuPage />
   if (cfg.key === 'admin' && section === 'staff') return <StaffPage />
   const item = cfg.nav.find(i => i.path === section)
   const def = screens[cfg.key]?.[section]
