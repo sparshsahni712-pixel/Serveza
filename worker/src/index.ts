@@ -176,12 +176,13 @@ async fetch(
           return json({ error: 'Restaurant not found' }, 404, cors)
         }
 
-        const responseHeaders = new Headers(cors)
-responseHeaders.set('Cache-Control', 'no-store')
+              const responseHeaders = new Headers(cors)
+        responseHeaders.set('Cache-Control', 'no-store')
 
-return json(result, 200, responseHeaders)
-        })
+        return json(result, 200, responseHeaders)
       }
+
+      if (url.pathname.startsWith('/api/auth/')) {
 
 
       if (url.pathname.startsWith('/api/auth/')) {
