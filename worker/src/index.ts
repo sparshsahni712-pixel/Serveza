@@ -92,6 +92,97 @@ async fetch(
       const db = drizzle(dbSql, { schema: authSchema })
       const auth = createAuth(env, db, ctx)
 
+      // Phase 3: Public restaurant menu API
+      const publicMenuMatch = url.pathname.match(
+        /^\/api\/public\/restaurants\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/menu$/i
+      )
+
+      if (publicMenuMatch) {
+        if (request.method !== 'GET') {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const restaurantId = publicMenuMatch[1]
+
+        const result = await dbSql.begin(async (tx) => {
+          // Establish tenant context for FORCE RLS tables.
+          await tx`
+            select set_config(
+              'app.current_tenant_id',
+              ${restaurantId},
+              true
+            )
+          `
+
+          const restaurants = await tx`
+            select id, name, slug, currency
+            from restaurants
+            where id = ${restaurantId}::uuid
+              and status = 'active'
+            limit 1
+          `
+
+          if (restaurants.length === 0) {
+            return null
+          }
+
+          const categories = await tx`
+            select id, name, description, sort_order
+            from menu_categories
+            where restaurant_id = ${restaurantId}::uuid
+              and is_active = true
+            order by sort_order asc, name asc
+          `
+
+          const items = await tx`
+            select
+              id,
+              category_id,
+              name,
+              description,
+              price,
+              image_url,
+              preparation_time_minutes
+            from menu_items
+            where restaurant_id = ${restaurantId}::uuid
+              and is_available = true
+              and (
+                category_id is null
+                or category_id in (
+                  select id
+                  from menu_categories
+                  where restaurant_id = ${restaurantId}::uuid
+                    and is_active = true
+                )
+              )
+            order by name asc
+          `
+
+          return {
+            restaurant: restaurants[0],
+            categories: categories.map((category) => ({
+              ...category,
+              items: items.filter(
+                (item) => item.category_id === category.id
+              ),
+            })),
+            uncategorizedItems: items.filter(
+              (item) => item.category_id === null
+            ),
+          }
+        })
+
+        if (!result) {
+          return json({ error: 'Restaurant not found' }, 404, cors)
+        }
+
+        return json(result, 200, {
+          ...Object.fromEntries(cors.entries()),
+          'Cache-Control': 'no-store',
+        })
+      }
+
+
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
         const headers = new Headers(response.headers)
