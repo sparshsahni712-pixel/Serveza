@@ -2373,14 +2373,19 @@ if (!userId) {
         return json({ orders: result.value }, 200, cors)
       }
       
-      // GET /api/tenant/orders/:orderId
       if (
-        url.pathname.startsWith('/api/tenant/orders/') &&
-        request.method === 'GET'
-      ) {
-        if (!userId) {
-          return json({ error: 'Unauthorized' }, 401, cors)
-        }
+  url.pathname.startsWith('/api/tenant/orders/') &&
+  request.method === 'GET'
+) {
+  const session = await auth.api.getSession({
+    headers: request.headers,
+  })
+
+  const userId = session?.user?.id
+
+  if (!userId) {
+    return json({ error: 'Unauthorized' }, 401, cors)
+  }
 
         const restaurantId = request.headers.get('X-Restaurant-Id')
         const branchId = url.searchParams.get('branchId')
