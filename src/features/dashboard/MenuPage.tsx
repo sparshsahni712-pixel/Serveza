@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { API_BASE_URL, authClient } from '../../lib/auth-client'
+import type { FormEvent } from 'react'
+import { API_BASE_URL } from '../../lib/auth-client'
 
 type Category = {
 id: string
@@ -203,7 +204,7 @@ try {
 
 }
 
-const saveCategory = async (event: React.FormEvent<HTMLFormElement>) => {
+const saveCategory = async (event: FormEvent<HTMLFormElement>) => {
 event.preventDefault()
 setSaving(true)
 setError('')
