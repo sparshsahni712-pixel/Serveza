@@ -140,7 +140,7 @@ isAvailable: item.is_available,
 setShowItemForm(true)
 }
 
-const saveItem = async (event: React.FormEvent<HTMLFormElement>) => {
+const saveItem = async (event: FormEvent<HTMLFormElement>) => {
 event.preventDefault()
 setSaving(true)
 setError('')
