@@ -2373,6 +2373,149 @@ if (!userId) {
         return json({ orders: result.value }, 200, cors)
       }
       
+      // PATCH /api/tenant/orders/:orderId/status
+      const orderStatusMatch = url.pathname.match(
+        /^\/api\/tenant\/orders\/([0-9a-f-]{36})\/status$/i
+      )
+
+      if (orderStatusMatch && request.method === 'PATCH') {
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId = request.headers.get('X-Restaurant-Id') ?? ''
+        const branchId = url.searchParams.get('branchId') ?? ''
+        const orderId = orderStatusMatch[1]
+
+        const uuidPattern =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+        if (
+          !uuidPattern.test(restaurantId) ||
+          !uuidPattern.test(branchId) ||
+          !uuidPattern.test(orderId)
+        ) {
+          return json({ error: 'Invalid restaurant, branch or order ID' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const nextStatus = (body as { status?: unknown }).status
+
+        const transitions: Record<string, string[]> = {
+          pending: ['confirmed', 'cancelled'],
+          confirmed: ['preparing', 'cancelled'],
+          preparing: ['ready', 'cancelled'],
+          ready: ['served', 'cancelled'],
+          served: ['completed'],
+          completed: [],
+          cancelled: [],
+        }
+
+        if (
+          typeof nextStatus !== 'string' ||
+          !Object.prototype.hasOwnProperty.call(transitions, nextStatus)
+        ) {
+          return json({ error: 'Invalid order status' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            branchId,
+            permission: 'order.manage',
+          },
+          async (tx) => {
+            const existing = await tx`
+              SELECT status
+              FROM orders
+              WHERE id = ${orderId}::uuid
+                AND restaurant_id = ${restaurantId}::uuid
+                AND branch_id = ${branchId}::uuid
+              FOR UPDATE
+            `
+
+            if (existing.length === 0) {
+              return { kind: 'not_found' as const }
+            }
+
+            const currentStatus = String(existing[0].status)
+
+            if (!transitions[currentStatus]?.includes(nextStatus)) {
+              return {
+                kind: 'invalid_transition' as const,
+                currentStatus,
+              }
+            }
+
+            const updated = await tx`
+              UPDATE orders
+              SET
+                status = ${nextStatus},
+                updated_at = now()
+              WHERE id = ${orderId}::uuid
+                AND restaurant_id = ${restaurantId}::uuid
+                AND branch_id = ${branchId}::uuid
+              RETURNING
+                id,
+                order_number,
+                status,
+                updated_at
+            `
+
+            return {
+              kind: 'updated' as const,
+              order: updated[0],
+            }
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if (result.value.kind === 'not_found') {
+          return json({ error: 'Order not found' }, 404, cors)
+        }
+
+        if (result.value.kind === 'invalid_transition') {
+          return json({
+            error: 'Invalid order status transition',
+            currentStatus: result.value.currentStatus,
+            requestedStatus: nextStatus,
+          }, 409, cors)
+        }
+
+        return json({
+          success: true,
+          order: result.value.order,
+        }, 200, cors)
+      }
+      
       if (
   url.pathname.startsWith('/api/tenant/orders/') &&
   request.method === 'GET'
