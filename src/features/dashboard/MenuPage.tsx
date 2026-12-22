@@ -252,7 +252,7 @@ try {
 const deleteItem = async (item: MenuItem) => {
 if (
 !window.confirm(
-"Delete "${item.name}"? This cannot be undone.",
+`Delete "${item.name}"? This cannot be undone.`,
 )
 ) {
 return
