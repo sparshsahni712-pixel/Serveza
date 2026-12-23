@@ -15,6 +15,9 @@ const restaurantQuery = searchParams.toString()
 const menuUrl = restaurantQuery
   ? `/demo/customer?${restaurantQuery}`
   : '/demo/customer'
+  const profileUrl = restaurantQuery
+  ? `/demo/customer/profile?${restaurantQuery}`
+  : '/demo/customer/profile'
   const [cartOpen, setCartOpen] = useState(false)
   const [lines, setLines] = useState<CartLine[]>([])
   const [type, setType] = useState<OrderType>(ORDER_TYPES[0])
@@ -32,7 +35,7 @@ const menuUrl = restaurantQuery
       <input aria-label="Search menu" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the menu" className="order-3 w-full rounded-card border border-sand bg-white px-4 py-2 text-sm sm:order-none sm:ml-auto sm:w-64" />
       <button onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} items`} className="relative ml-auto rounded-card border border-sand bg-white p-2 sm:ml-0"><ShoppingBag size={20} />
         {count > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-terracotta px-1.5 text-xs text-white">{count}</span>}</button>
-      <Dropdown label="Profile" align="right" items={[{ label: 'My profile', to: '/demo/customer/profile' }, { label: 'Menu', to: '/demo/customer' }, { label: 'Back to demo index', to: '/demo' }]} /></div></header>
+      <Dropdown label="Profile" align="right" items={[{ label: 'My profile', to: 'profileUrl' }, { label: 'Menu', to: 'menuUrl' }, { label: 'Back to demo index', to: '/demo' }]} /></div></header>
     <main id="main" tabIndex={-1} className="focus:outline-none mx-auto max-w-5xl p-4 md:p-8"><Outlet context={{ add, type, setType, query } satisfies CustomerCtx} /></main>
     <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Your cart">
       <p className="mb-3 text-xs text-taupe">Demonstration only. Nothing is ordered or paid. Order type: {type}.</p>
