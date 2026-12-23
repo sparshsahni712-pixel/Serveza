@@ -141,7 +141,7 @@ export function CustomerMenuPage() {
     <div role="group" aria-label="Order type" className="inline-flex rounded-card border border-sand bg-white p-1 text-sm">
       {ORDER_TYPES.map(t => <button key={t} aria-pressed={type === t} onClick={() => setType(t)} className={`rounded px-4 py-2 ${type === t ? 'bg-charcoal text-ivory' : ''}`}>{t}</button>)}</div>
     {q ? (found.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{found.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> : <EmptyState title="No dishes found" description={`Nothing matches “${query}”.`} />)
-      : <Tabs tabs={Object.entries(MENU).map(([c, items]) => ({ id: c.toLowerCase(), label: c, content: <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> }))} />}
+      : <Tabs tabs={Object.entries(menu).map(([c, items]) => ({ id: c.toLowerCase(), label: c, content: <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> }))} />}
     <Modal open={item !== null} onClose={() => setItem(null)} title={item?.name ?? ''}>
       <p className="text-sm text-taupe">{item?.desc}</p>
       <fieldset className="mt-4"><legend className="text-sm font-medium">Size</legend>{SIZES.map((s, i) => <label key={s.label} className="mt-1 flex items-center gap-2 text-sm"><input type="radio" name="size" checked={size === i} onChange={() => setSize(i)} className="accent-terracotta" />{s.label}{s.extra > 0 && ` (+${money(s.extra)})`}</label>)}</fieldset>
