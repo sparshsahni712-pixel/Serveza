@@ -40,7 +40,7 @@ function ItemCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
   return (<Card className="p-0"><div aria-hidden className="h-28 rounded-t-card bg-sand" /><div className="p-4">
     <div className="flex items-start justify-between gap-2"><h3 className="text-2xl">{item.name}</h3><span className="text-sm">{money(item.price)}</span></div>
     <p className="mt-1 text-sm text-taupe">{item.desc}</p>{item.tag && <p className="mt-2 text-xs text-terracotta">{item.tag}</p>}
-    <div className="mt-3"><Button variant="secondary" onClick={onOpen}>Customise</Button></div></div></Card>)
+    <div className="mt-3"><Button variant="secondary" onClick={onOpen}>Add to cart</Button></div></div></Card>)
 }
 export function CustomerMenuPage() {
   const { add, type, setType, query } = useOutletContext<CustomerCtx>()
