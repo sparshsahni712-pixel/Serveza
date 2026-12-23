@@ -23,6 +23,13 @@ const menuUrl = restaurantQuery
   const [type, setType] = useState<OrderType>(ORDER_TYPES[0])
   const [query, setQuery] = useState('')
   const [previewed, setPreviewed] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+const [customer, setCustomer] = useState({
+  name: '',
+  phone: '',
+  address: '',
+  notes: '',
+})
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const total = lines.reduce((n, l) => n + l.qty * l.unit, 0)
   const add: CustomerCtx['add'] = (l, qty) => setLines(ls => ls.some(x => x.key === l.key) ? ls.map(x => x.key === l.key ? { ...x, qty: x.qty + qty } : x) : [...ls, { ...l, qty }])
