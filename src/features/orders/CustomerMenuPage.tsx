@@ -8,6 +8,34 @@ import { EmptyState } from '../../components/shared/States'
 import { useEffect, useMemo, useState } from 'react'
 import { API_BASE_URL } from '../../lib/auth-client'
 import { ADDONS, MENU, ORDER_TYPES, SIZES, money, type CustomerCtx, type MenuItem } from './menuData'
+interface PublicMenuItem {
+  id: string
+  category_id: string | null
+  name: string
+  description: string | null
+  price: string
+  image_url: string | null
+  preparation_time_minutes: number | null
+}
+
+interface PublicMenuCategory {
+  id: string
+  name: string
+  description: string | null
+  sort_order: number
+  items: PublicMenuItem[]
+}
+
+interface PublicMenuResponse {
+  restaurant: {
+    id: string
+    name: string
+    slug: string
+    currency: string
+  }
+  categories: PublicMenuCategory[]
+  uncategorizedItems: PublicMenuItem[]
+}
 function ItemCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
   return (<Card className="p-0"><div aria-hidden className="h-28 rounded-t-card bg-sand" /><div className="p-4">
     <div className="flex items-start justify-between gap-2"><h3 className="text-2xl">{item.name}</h3><span className="text-sm">{money(item.price)}</span></div>
