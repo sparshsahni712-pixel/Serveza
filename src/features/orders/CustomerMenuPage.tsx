@@ -103,6 +103,31 @@ export function CustomerMenuPage() {
   const [qty, setQty] = useState(1)
   const open = (i: MenuItem) => { setItem(i); setSize(0); setAddons([]); setQty(1) }
   const q = query.trim().toLowerCase()
+  const menu = useMemo<Record<string, MenuItem[]>>(() => {
+    if (!menuData) return {}
+
+    const grouped: Record<string, MenuItem[]> = {}
+
+    for (const category of menuData.categories) {
+      grouped[category.name] = category.items.map(i => ({
+        id: i.id,
+        name: i.name,
+        desc: i.description ?? '',
+        price: Number(i.price),
+      }))
+    }
+
+    if (menuData.uncategorizedItems.length > 0) {
+      grouped['Other'] = menuData.uncategorizedItems.map(i => ({
+        id: i.id,
+        name: i.name,
+        desc: i.description ?? '',
+        price: Number(i.price),
+      }))
+    }
+
+    return grouped
+  }, [menuData])
   const found = Object.values(MENU).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
   const unit = item ? item.price + SIZES[size].extra + addons.reduce((n, a) => n + ADDONS[a].extra, 0) : 0
   const submit = () => {
