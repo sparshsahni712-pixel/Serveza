@@ -7,6 +7,7 @@ import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
 import { Dropdown } from '../components/ui/Dropdown'
 import { EmptyState } from '../components/shared/States'
+import { Input } from '../components/ui/Input'
 import { ORDER_TYPES, money, type CartLine, type CustomerCtx, type OrderType } from '../features/orders/menuData'
 export function CustomerLayout() {
   useRouteFocus()
@@ -65,6 +66,25 @@ const [customer, setCustomer] = useState({
             <button aria-label={`Add one ${l.name}`} className="h-7 w-7 rounded border border-sand" onClick={() => change(l.key, 1)}>+</button></div><span>{money(l.qty * l.unit)}</span></li>)}</ul>
         <p className="mt-4 flex justify-between font-medium"><span>subtotal</span><span>{money(total)}</span></p></>}
       {previewed && <p role="status" className="mt-4 rounded-card border border-sand bg-white p-3 text-sm">Demo only: no order was sent and no payment was taken. Real ordering arrives in a later phase.</p>}
-      <div className="mt-6 flex gap-3"><Button className="flex-1" disabled={lines.length === 0} onClick={() => setPreviewed(true)}>Preview order (demo)</Button>
-        <Button variant="secondary" disabled={lines.length === 0} onClick={() => { setLines([]); setPreviewed(false) }}>Clear cart</Button></div></Modal></div>)
-}
+      <div className="mt-6 flex gap-3">
+  <Button
+    className="flex-1"
+    disabled={lines.length === 0}
+    onClick={() => {
+      setCartOpen(false)
+      setCheckoutOpen(true)
+    }}
+  >
+    Continue to checkout
+  </Button>
+  <Button
+    variant="secondary"
+    disabled={lines.length === 0}
+    onClick={() => {
+      setLines([])
+      setPreviewed(false)
+    }}
+  >
+    Clear cart
+  </Button>
+</div>
