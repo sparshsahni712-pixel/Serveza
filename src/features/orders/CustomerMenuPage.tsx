@@ -128,7 +128,7 @@ export function CustomerMenuPage() {
 
     return grouped
   }, [menuData])
-  const found = Object.values(MENU).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
+  const found = Object.values(menu).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
   const unit = item ? item.price + SIZES[size].extra + addons.reduce((n, a) => n + ADDONS[a].extra, 0) : 0
   const submit = () => {
     if (!item) return
