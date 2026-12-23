@@ -131,7 +131,7 @@ const open = (i: MenuItem) => {
     return grouped
   }, [menuData])
   const found = Object.values(menu).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
-  const unit = item ? item.price : 0
+  const unit = item ? Number(item.price) : 0
     const submit = () => {
     if (!item) return
 
