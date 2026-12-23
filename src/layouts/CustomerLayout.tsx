@@ -43,7 +43,7 @@ const menuUrl = restaurantQuery
     { label: 'Menu', to: menuUrl },
     { label: 'Back to demo index', to: '/demo' },
   ]}
-/>
+/>      </div></header>
     <main id="main" tabIndex={-1} className="focus:outline-none mx-auto max-w-5xl p-4 md:p-8"><Outlet context={{ add, type, setType, query } satisfies CustomerCtx} /></main>
     <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Your cart">
       <p className="mb-3 text-xs text-taupe">Demonstration only. Nothing is ordered or paid. Order type: {type}.</p>
