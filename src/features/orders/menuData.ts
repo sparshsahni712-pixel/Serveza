@@ -12,4 +12,10 @@ export const ORDER_TYPES = ['Dine-in', 'Takeaway', 'Delivery'] as const
 export type OrderType = (typeof ORDER_TYPES)[number]
 export interface CartLine { key: string; name: string; options: string; unit: number; qty: number }
 export interface CustomerCtx { add: (l: Omit<CartLine, 'qty'>, qty: number) => void; type: OrderType; setType: (t: OrderType) => void; query: string }
-export const money = (n: number) => `$${n.toFixed(2)}`
+export const money = (n: number, currency = 'INR') =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n)
