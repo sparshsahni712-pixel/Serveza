@@ -130,22 +130,179 @@ export function CustomerMenuPage() {
   }, [menuData])
   const found = Object.values(menu).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
   const unit = item ? item.price + SIZES[size].extra + addons.reduce((n, a) => n + ADDONS[a].extra, 0) : 0
+  
   const submit = () => {
     if (!item) return
     const opts = [SIZES[size].label, ...addons.map(a => ADDONS[a].label)].join(', ')
-    add({ key: `${item.id}|${opts}`, name: item.name, options: opts, unit }, qty); setItem(null)
+    add({ key: `${item.id}|${opts}`, name: item.name, options: opts, unit }, qty)
+    setItem(null)
   }
-  return (<div className="space-y-8">
-    <section className="rounded-card bg-charcoal p-8 text-ivory"><p className="text-xs uppercase tracking-widest text-sand">Sample storefront</p>
-      <h1 className="mt-2 text-4xl md:text-6xl">Sample Restaurant</h1><p className="mt-2 max-w-md text-sm text-sand">Seasonal cooking, made to share. Demonstration content only.</p></section>
-    <div role="group" aria-label="Order type" className="inline-flex rounded-card border border-sand bg-white p-1 text-sm">
-      {ORDER_TYPES.map(t => <button key={t} aria-pressed={type === t} onClick={() => setType(t)} className={`rounded px-4 py-2 ${type === t ? 'bg-charcoal text-ivory' : ''}`}>{t}</button>)}</div>
-    {q ? (found.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{found.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> : <EmptyState title="No dishes found" description={`Nothing matches “${query}”.`} />)
-      : <Tabs tabs={Object.entries(menu).map(([c, items]) => ({ id: c.toLowerCase(), label: c, content: <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(i => <ItemCard key={i.id} item={i} onOpen={() => open(i)} />)}</div> }))} />}
-    <Modal open={item !== null} onClose={() => setItem(null)} title={item?.name ?? ''}>
-      <p className="text-sm text-taupe">{item?.desc}</p>
-      <fieldset className="mt-4"><legend className="text-sm font-medium">Size</legend>{SIZES.map((s, i) => <label key={s.label} className="mt-1 flex items-center gap-2 text-sm"><input type="radio" name="size" checked={size === i} onChange={() => setSize(i)} className="accent-terracotta" />{s.label}{s.extra > 0 && ` (+${money(s.extra)})`}</label>)}</fieldset>
-      <fieldset className="mt-4"><legend className="text-sm font-medium">Extras</legend>{ADDONS.map((a, i) => <label key={a.label} className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={addons.includes(i)} onChange={e => setAddons(e.target.checked ? [...addons, i] : addons.filter(x => x !== i))} className="accent-terracotta" />{a.label}{a.extra > 0 && ` (+${money(a.extra)})`}</label>)}</fieldset>
-      <div className="mt-6 flex items-center justify-between"><div className="flex items-center gap-2"><button aria-label="Decrease quantity" className="h-8 w-8 rounded border border-sand" onClick={() => setQty(Math.max(1, qty - 1))}>−</button><span aria-live="polite">{qty}</span><button aria-label="Increase quantity" className="h-8 w-8 rounded border border-sand" onClick={() => setQty(qty + 1)}>+</button></div>
-        <Button onClick={submit}>Add to demo cart · {money(unit * qty)}</Button></div></Modal></div>)
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <p className="text-sm text-taupe">Loading restaurant menu...</p>
+      </div>
+    )
+  }
+
+  if (menuError || !menuData) {
+    return (
+      <div className="mx-auto max-w-lg py-16 text-center">
+        <h2 className="text-2xl font-semibold">Menu unavailable</h2>
+        <p className="mt-2 text-sm text-taupe">
+          {menuError || 'Unable to load restaurant menu.'}
+        </p>
+        <Button
+          className="mt-6"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-8">
+      <section className="rounded-card bg-charcoal p-8 text-ivory">
+        <p className="text-xs uppercase tracking-widest text-sand">
+          Restaurant menu
+        </p>
+        <h1 className="mt-2 text-4xl md:text-6xl">
+          {menuData.restaurant.name}
+        </h1>
+        <p className="mt-2 max-w-md text-sm text-sand">
+          Explore our available dishes and add your favourites to your cart.
+        </p>
+      </section>
+
+      <div
+        role="group"
+        aria-label="Order type"
+        className="inline-flex rounded-card border border-sand bg-white p-1 text-sm"
+      >
+        {ORDER_TYPES.map(t => (
+          <button
+            key={t}
+            aria-pressed={type === t}
+            onClick={() => setType(t)}
+            className={`rounded px-4 py-2 ${type === t ? 'bg-charcoal text-ivory' : ''}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {q ? (
+        found.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {found.map(i => (
+              <ItemCard key={i.id} item={i} onOpen={() => open(i)} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="No dishes found"
+            description={`Nothing matches “${query}”.`}
+          />
+        )
+      ) : (
+        <Tabs
+          tabs={Object.entries(menu).map(([c, items]) => ({
+            id: c.toLowerCase(),
+            label: c,
+            content: (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map(i => (
+                  <ItemCard
+                    key={i.id}
+                    item={i}
+                    onOpen={() => open(i)}
+                  />
+                ))}
+              </div>
+            ),
+          }))}
+        />
+      )}
+
+      <Modal
+        open={item !== null}
+        onClose={() => setItem(null)}
+        title={item?.name ?? ''}
+      >
+        <p className="text-sm text-taupe">{item?.desc}</p>
+
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">Size</legend>
+          {SIZES.map((s, i) => (
+            <label
+              key={s.label}
+              className="mt-1 flex items-center gap-2 text-sm"
+            >
+              <input
+                type="radio"
+                name="size"
+                checked={size === i}
+                onChange={() => setSize(i)}
+                className="accent-terracotta"
+              />
+              {s.label}
+              {s.extra > 0 && ` (+${money(s.extra)})`}
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="mt-4">
+          <legend className="text-sm font-medium">Extras</legend>
+          {ADDONS.map((a, i) => (
+            <label
+              key={a.label}
+              className="mt-1 flex items-center gap-2 text-sm"
+            >
+              <input
+                type="checkbox"
+                checked={addons.includes(i)}
+                onChange={e =>
+                  setAddons(
+                    e.target.checked
+                      ? [...addons, i]
+                      : addons.filter(x => x !== i)
+                  )
+                }
+                className="accent-terracotta"
+              />
+              {a.label}
+              {a.extra > 0 && ` (+${money(a.extra)})`}
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="mt-6 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button
+              aria-label="Decrease quantity"
+              className="h-8 w-8 rounded border border-sand"
+              onClick={() => setQty(Math.max(1, qty - 1))}
+            >
+              −
+            </button>
+            <span aria-live="polite">{qty}</span>
+            <button
+              aria-label="Increase quantity"
+              className="h-8 w-8 rounded border border-sand"
+              onClick={() => setQty(qty + 1)}
+            >
+              +
+            </button>
+          </div>
+
+          <Button onClick={submit}>
+            Add to demo cart · {money(unit * qty)}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  )
 }
