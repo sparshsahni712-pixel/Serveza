@@ -44,6 +44,59 @@ function ItemCard({ item, onOpen }: { item: MenuItem; onOpen: () => void }) {
 }
 export function CustomerMenuPage() {
   const { add, type, setType, query } = useOutletContext<CustomerCtx>()
+  const [searchParams] = useSearchParams()
+  const restaurantId = searchParams.get('restaurantId')
+
+  const [menuData, setMenuData] = useState<PublicMenuResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [menuError, setMenuError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadMenu() {
+      if (!restaurantId) {
+        setMenuError('Restaurant ID is missing from the URL.')
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      setMenuError('')
+
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/menu`
+        )
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 404
+              ? 'Restaurant menu not found.'
+              : `Unable to load menu (${response.status}).`
+          )
+        }
+
+        const data: PublicMenuResponse = await response.json()
+
+        if (!cancelled) setMenuData(data)
+      } catch (error) {
+        if (!cancelled) {
+          setMenuError(
+            error instanceof Error ? error.message : 'Something went wrong.'
+          )
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    loadMenu()
+
+    return () => {
+      cancelled = true
+    }
+  }, [restaurantId])
   const [item, setItem] = useState<MenuItem | null>(null)
   const [size, setSize] = useState(0)
   const [addons, setAddons] = useState<number[]>([])
