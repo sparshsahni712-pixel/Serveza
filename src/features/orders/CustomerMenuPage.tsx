@@ -242,52 +242,8 @@ const open = (i: MenuItem) => {
         onClose={() => setItem(null)}
         title={item?.name ?? ''}
       >
+        
         <p className="text-sm text-taupe">{item?.desc}</p>
-
-        <fieldset className="mt-4">
-          <legend className="text-sm font-medium">Size</legend>
-          {SIZES.map((s, i) => (
-            <label
-              key={s.label}
-              className="mt-1 flex items-center gap-2 text-sm"
-            >
-              <input
-                type="radio"
-                name="size"
-                checked={size === i}
-                onChange={() => setSize(i)}
-                className="accent-terracotta"
-              />
-              {s.label}
-              {s.extra > 0 && ` (+${money(s.extra)})`}
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="mt-4">
-          <legend className="text-sm font-medium">Extras</legend>
-          {ADDONS.map((a, i) => (
-            <label
-              key={a.label}
-              className="mt-1 flex items-center gap-2 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={addons.includes(i)}
-                onChange={e =>
-                  setAddons(
-                    e.target.checked
-                      ? [...addons, i]
-                      : addons.filter(x => x !== i)
-                  )
-                }
-                className="accent-terracotta"
-              />
-              {a.label}
-              {a.extra > 0 && ` (+${money(a.extra)})`}
-            </label>
-          ))}
-        </fieldset>
 
         <div className="mt-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -298,7 +254,9 @@ const open = (i: MenuItem) => {
             >
               −
             </button>
+
             <span aria-live="polite">{qty}</span>
+
             <button
               aria-label="Increase quantity"
               className="h-8 w-8 rounded border border-sand"
@@ -312,6 +270,7 @@ const open = (i: MenuItem) => {
             Add to demo cart · {money(unit * qty)}
           </Button>
         </div>
+        
       </Modal>
     </div>
   )
