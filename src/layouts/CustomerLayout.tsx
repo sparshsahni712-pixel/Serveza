@@ -1,7 +1,7 @@
 import { SkipLink } from '../components/shared/SkipLink'
 import { useState } from 'react'
 import { useRouteFocus } from '../hooks/useRouteFocus'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Outlet, useSearchParams } from 'react-router-dom'
 import { ShoppingBag } from 'lucide-react'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
@@ -10,6 +10,11 @@ import { EmptyState } from '../components/shared/States'
 import { ORDER_TYPES, money, type CartLine, type CustomerCtx, type OrderType } from '../features/orders/menuData'
 export function CustomerLayout() {
   useRouteFocus()
+  const [searchParams] = useSearchParams()
+const restaurantQuery = searchParams.toString()
+const menuUrl = restaurantQuery
+  ? `/demo/customer?${restaurantQuery}`
+  : '/demo/customer'
   const [cartOpen, setCartOpen] = useState(false)
   const [lines, setLines] = useState<CartLine[]>([])
   const [type, setType] = useState<OrderType>(ORDER_TYPES[0])
@@ -21,7 +26,9 @@ export function CustomerLayout() {
   const change = (key: string, d: number) => { setPreviewed(false); setLines(ls => ls.map(l => l.key === key ? { ...l, qty: l.qty + d } : l).filter(l => l.qty > 0)) }
   return (<div className="min-h-screen"><SkipLink />
     <header className="sticky top-0 z-20 border-b border-sand bg-ivory"><div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-      <Link to="/demo/customer" className="font-heading text-2xl font-bold">Sample Restaurant</Link>
+      <Link to={menuUrl} className="font-heading text-2xl font-bold">
+  Serveza
+</Link>
       <input aria-label="Search menu" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the menu" className="order-3 w-full rounded-card border border-sand bg-white px-4 py-2 text-sm sm:order-none sm:ml-auto sm:w-64" />
       <button onClick={() => setCartOpen(true)} aria-label={`Open cart, ${count} items`} className="relative ml-auto rounded-card border border-sand bg-white p-2 sm:ml-0"><ShoppingBag size={20} />
         {count > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-terracotta px-1.5 text-xs text-white">{count}</span>}</button>
