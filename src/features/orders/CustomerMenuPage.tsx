@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/shared/States'
 import { useEffect, useMemo, useState } from 'react'
 import { API_BASE_URL } from '../../lib/auth-client'
-import { ADDONS, MENU, ORDER_TYPES, SIZES, money, type CustomerCtx, type MenuItem } from './menuData'
+import { ORDER_TYPES, money, type CustomerCtx, type MenuItem } from './menuData'
 interface PublicMenuItem {
   id: string
   category_id: string | null
