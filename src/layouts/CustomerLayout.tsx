@@ -56,7 +56,7 @@ const menuUrl = restaurantQuery
           <div><p className="font-medium">{l.name}</p><p className="text-xs text-taupe">{l.options}</p></div>
           <div className="flex items-center gap-2"><button aria-label={`Remove one ${l.name}`} className="h-7 w-7 rounded border border-sand" onClick={() => change(l.key, -1)}>−</button><span>{l.qty}</span>
             <button aria-label={`Add one ${l.name}`} className="h-7 w-7 rounded border border-sand" onClick={() => change(l.key, 1)}>+</button></div><span>{money(l.qty * l.unit)}</span></li>)}</ul>
-        <p className="mt-4 flex justify-between font-medium"><span>Total</span><span>{money(total)}</span></p></>}
+        <p className="mt-4 flex justify-between font-medium"><span>subtotal</span><span>{money(total)}</span></p></>}
       {previewed && <p role="status" className="mt-4 rounded-card border border-sand bg-white p-3 text-sm">Demo only: no order was sent and no payment was taken. Real ordering arrives in a later phase.</p>}
       <div className="mt-6 flex gap-3"><Button className="flex-1" disabled={lines.length === 0} onClick={() => setPreviewed(true)}>Preview order (demo)</Button>
         <Button variant="secondary" disabled={lines.length === 0} onClick={() => { setLines([]); setPreviewed(false) }}>Clear cart</Button></div></Modal></div>)
