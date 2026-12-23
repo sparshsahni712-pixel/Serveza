@@ -46,7 +46,11 @@ const menuUrl = restaurantQuery
 />      </div></header>
     <main id="main" tabIndex={-1} className="focus:outline-none mx-auto max-w-5xl p-4 md:p-8"><Outlet context={{ add, type, setType, query } satisfies CustomerCtx} /></main>
     <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Your cart">
-      <p className="mb-3 text-xs text-taupe">Demonstration only. Nothing is ordered or paid. Order type: {type}.</p>
+  <p className="mb-3 text-xs text-taupe">
+  {count} {count === 1 ? 'item' : 'items'} in your cart · {type}
+  <br />
+  Demonstration only. Nothing is ordered or paid.
+</p>
       {lines.length === 0 ? <EmptyState title="Cart is empty" description="Add a sample item from the menu." /> : <>
         <ul className="divide-y divide-sand">{lines.map(l => <li key={l.key} className="flex items-center justify-between gap-3 py-3 text-sm">
           <div><p className="font-medium">{l.name}</p><p className="text-xs text-taupe">{l.options}</p></div>
