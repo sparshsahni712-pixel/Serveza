@@ -132,21 +132,20 @@ const open = (i: MenuItem) => {
   }, [menuData])
   const found = Object.values(menu).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
   const unit = item ? item.price : 0
-  const submit = () => {
     const submit = () => {
-  if (!item) return
+    if (!item) return
 
-  add(
-    {
-      key: item.id,
-      name: item.name,
-      options: 'Standard',
-      unit,
-    },
-    qty
-  )
+    add(
+      {
+        key: item.id,
+        name: item.name,
+        options: 'Standard',
+        unit,
+      },
+      qty
+    )
 
-  setItem(null)
+    setItem(null)
     }
 
   if (loading) {
