@@ -131,14 +131,23 @@ const open = (i: MenuItem) => {
     return grouped
   }, [menuData])
   const found = Object.values(menu).flat().filter(i => `${i.name} ${i.desc}`.toLowerCase().includes(q))
-  const unit = item ? item.price + SIZES[size].extra + addons.reduce((n, a) => n + ADDONS[a].extra, 0) : 0
-  
+  const unit = item ? item.price : 0
   const submit = () => {
-    if (!item) return
-    const opts = [SIZES[size].label, ...addons.map(a => ADDONS[a].label)].join(', ')
-    add({ key: `${item.id}|${opts}`, name: item.name, options: opts, unit }, qty)
-    setItem(null)
-  }
+    const submit = () => {
+  if (!item) return
+
+  add(
+    {
+      key: item.id,
+      name: item.name,
+      options: 'Standard',
+      unit,
+    },
+    qty
+  )
+
+  setItem(null)
+    }
 
   if (loading) {
     return (
