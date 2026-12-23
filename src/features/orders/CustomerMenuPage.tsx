@@ -98,10 +98,12 @@ export function CustomerMenuPage() {
     }
   }, [restaurantId])
   const [item, setItem] = useState<MenuItem | null>(null)
-  const [size, setSize] = useState(0)
-  const [addons, setAddons] = useState<number[]>([])
-  const [qty, setQty] = useState(1)
-  const open = (i: MenuItem) => { setItem(i); setSize(0); setAddons([]); setQty(1) }
+const [qty, setQty] = useState(1)
+
+const open = (i: MenuItem) => {
+  setItem(i)
+  setQty(1)
+}
   const q = query.trim().toLowerCase()
   const menu = useMemo<Record<string, MenuItem[]>>(() => {
     if (!menuData) return {}
