@@ -182,8 +182,6 @@ async fetch(
         return json(result, 200, responseHeaders)
       }
 
-      if (url.pathname.startsWith('/api/auth/')) {
-
 
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
