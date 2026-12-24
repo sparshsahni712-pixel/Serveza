@@ -182,6 +182,348 @@ async fetch(
         return json(result, 200, responseHeaders)
       }
 
+      // Phase 3: Public customer checkout and order creation
+      const publicOrderMatch = url.pathname.match(
+        /^\/api\/public\/restaurants\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/orders$/i
+      )
+
+      if (publicOrderMatch) {
+        if (request.method !== 'POST') {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const restaurantId = publicOrderMatch[1]
+
+        let body: Record<string, unknown>
+
+        try {
+          body = await request.json() as Record<string, unknown>
+        } catch {
+          return json({ error: 'Invalid JSON body' }, 400, cors)
+        }
+
+        const customerName =
+          typeof body.customerName === 'string'
+            ? body.customerName.trim()
+            : ''
+
+        const customerPhone =
+          typeof body.customerPhone === 'string'
+            ? body.customerPhone.trim()
+            : ''
+
+        const deliveryAddress =
+          typeof body.deliveryAddress === 'string'
+            ? body.deliveryAddress.trim()
+            : ''
+
+        const notes =
+          typeof body.notes === 'string'
+            ? body.notes.trim()
+            : ''
+
+        const orderTypeMap: Record<string, string> = {
+          'Dine-in': 'dine_in',
+          'Takeaway': 'takeaway',
+          'Delivery': 'delivery',
+        }
+
+        const orderType =
+          typeof body.orderType === 'string'
+            ? orderTypeMap[body.orderType]
+            : undefined
+
+        const idempotencyKey =
+          typeof body.idempotencyKey === 'string'
+            ? body.idempotencyKey
+            : ''
+
+        const uuidPattern =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+        if (!customerName || customerName.length > 150) {
+          return json({ error: 'Valid customer name is required' }, 400, cors)
+        }
+
+        if (!/^[6-9][0-9]{9}$/.test(customerPhone)) {
+          return json({ error: 'Valid 10-digit Indian phone number is required' }, 400, cors)
+        }
+
+        if (!orderType) {
+          return json({ error: 'Invalid order type' }, 400, cors)
+        }
+
+        if (orderType === 'delivery' && !deliveryAddress) {
+          return json({ error: 'Delivery address is required' }, 400, cors)
+        }
+
+        if (deliveryAddress.length > 500 || notes.length > 1000) {
+          return json({ error: 'Address or notes are too long' }, 400, cors)
+        }
+
+        if (!uuidPattern.test(idempotencyKey)) {
+          return json({ error: 'Valid idempotency key is required' }, 400, cors)
+        }
+
+        if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
+          return json({ error: 'Order must contain between 1 and 30 items' }, 400, cors)
+        }
+
+        const requestedItems: { menuItemId: string; quantity: number }[] = []
+
+        for (const rawItem of body.items) {
+          if (!rawItem || typeof rawItem !== 'object') {
+            return json({ error: 'Invalid order item' }, 400, cors)
+          }
+
+          const item = rawItem as Record<string, unknown>
+          const menuItemId =
+            typeof item.menuItemId === 'string'
+              ? item.menuItemId
+              : ''
+          const quantity = item.quantity
+
+          if (
+            !uuidPattern.test(menuItemId) ||
+            !Number.isInteger(quantity) ||
+            Number(quantity) < 1 ||
+            Number(quantity) > 20
+          ) {
+            return json({ error: 'Invalid menu item or quantity' }, 400, cors)
+          }
+
+          requestedItems.push({
+            menuItemId,
+            quantity: Number(quantity),
+          })
+        }
+
+        if (
+          new Set(requestedItems.map((item) => item.menuItemId)).size !==
+          requestedItems.length
+        ) {
+          return json({ error: 'Duplicate menu items are not allowed' }, 400, cors)
+        }
+
+        const result = await dbSql.begin(async (tx) => {
+          await tx`
+            select set_config(
+              'app.current_tenant_id',
+              ${restaurantId},
+              true
+            )
+          `
+
+          const existing = await tx`
+            select id, order_number, status, total_amount
+            from orders
+            where restaurant_id = ${restaurantId}::uuid
+              and idempotency_key = ${idempotencyKey}::uuid
+            limit 1
+          `
+
+          if (existing.length > 0) {
+            return {
+              order: existing[0],
+              alreadyCreated: true,
+            }
+          }
+
+          const restaurants = await tx`
+            select id, currency
+            from restaurants
+            where id = ${restaurantId}::uuid
+              and status = 'active'
+            limit 1
+          `
+
+          if (restaurants.length === 0) {
+            return { error: 'Restaurant not found', status: 404 }
+          }
+
+          const branches = await tx`
+            select id
+            from branches
+            where restaurant_id = ${restaurantId}::uuid
+              and status = 'active'
+            order by created_at asc
+            limit 1
+          `
+
+          if (branches.length === 0) {
+            return { error: 'No active restaurant branch found', status: 409 }
+          }
+
+          const menuItemIds = requestedItems.map(
+            (item) => item.menuItemId
+          )
+
+          const menuItems = await tx`
+            select id, name, price
+            from menu_items
+            where restaurant_id = ${restaurantId}::uuid
+              and id = any(${menuItemIds}::uuid[])
+              and is_available = true
+              and (
+                category_id is null
+                or category_id in (
+                  select id
+                  from menu_categories
+                  where restaurant_id = ${restaurantId}::uuid
+                    and is_active = true
+                )
+              )
+          `
+
+          if (menuItems.length !== requestedItems.length) {
+            return {
+              error: 'One or more menu items are unavailable',
+              status: 409,
+            }
+          }
+
+          const orderLines = requestedItems.map((requested) => {
+            const menuItem = menuItems.find(
+              (item) => item.id === requested.menuItemId
+            )!
+
+            const unitPrice = Number(menuItem.price)
+
+            return {
+              menuItemId: requested.menuItemId,
+              name: menuItem.name,
+              quantity: requested.quantity,
+              unitPrice,
+              lineTotal: Math.round(
+                unitPrice * requested.quantity * 100
+              ) / 100,
+            }
+          })
+
+          const subtotal = Math.round(
+            orderLines.reduce(
+              (sum, item) => sum + item.lineTotal,
+              0
+            ) * 100
+          ) / 100
+
+          // Tax remains zero until restaurant tax configuration is implemented.
+          const taxAmount = 0
+          const discountAmount = 0
+          const totalAmount = subtotal
+
+          const orderNumber =
+            `SZ-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+
+          const insertedOrders = await tx`
+            insert into orders (
+              restaurant_id,
+              branch_id,
+              order_number,
+              order_type,
+              status,
+              customer_name,
+              customer_phone,
+              delivery_address,
+              notes,
+              subtotal,
+              tax_amount,
+              discount_amount,
+              total_amount,
+              idempotency_key
+            )
+            values (
+              ${restaurantId}::uuid,
+              ${branches[0].id}::uuid,
+              ${orderNumber},
+              ${orderType},
+              'pending',
+              ${customerName},
+              ${customerPhone},
+              ${orderType === 'delivery' ? deliveryAddress : null},
+              ${notes || null},
+              ${subtotal},
+              ${taxAmount},
+              ${discountAmount},
+              ${totalAmount},
+              ${idempotencyKey}::uuid
+            )
+            on conflict (restaurant_id, idempotency_key)
+              where idempotency_key is not null
+            do nothing
+            returning id, order_number, status, total_amount
+          `
+
+          if (insertedOrders.length === 0) {
+            const duplicate = await tx`
+              select id, order_number, status, total_amount
+              from orders
+              where restaurant_id = ${restaurantId}::uuid
+                and idempotency_key = ${idempotencyKey}::uuid
+              limit 1
+            `
+
+            return {
+              order: duplicate[0],
+              alreadyCreated: true,
+            }
+          }
+
+          const order = insertedOrders[0]
+
+          for (const item of orderLines) {
+            await tx`
+              insert into order_items (
+                restaurant_id,
+                order_id,
+                menu_item_id,
+                item_name,
+                quantity,
+                unit_price,
+                line_total
+              )
+              values (
+                ${restaurantId}::uuid,
+                ${order.id}::uuid,
+                ${item.menuItemId}::uuid,
+                ${item.name},
+                ${item.quantity},
+                ${item.unitPrice},
+                ${item.lineTotal}
+              )
+            `
+          }
+
+          return {
+            order,
+            alreadyCreated: false,
+          }
+        })
+
+        if ('error' in result) {
+          return json(
+            { error: result.error },
+            result.status,
+            cors
+          )
+        }
+
+        if (!result.order) {
+          return json({ error: 'Order creation failed' }, 500, cors)
+        }
+
+        return json(
+          {
+            success: true,
+            alreadyCreated: result.alreadyCreated,
+            order: result.order,
+            currency: 'INR',
+          },
+          result.alreadyCreated ? 200 : 201,
+          cors
+        )
+      }
+      
 
       if (url.pathname.startsWith('/api/auth/')) {
         const response = await auth.handler(request)
