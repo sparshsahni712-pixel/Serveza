@@ -1,6 +1,6 @@
 
 import { SkipLink } from '../components/shared/SkipLink'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useRouteFocus } from '../hooks/useRouteFocus'
 import { Link, Outlet, useSearchParams } from 'react-router-dom'
 import { ShoppingBag } from 'lucide-react'
@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Dropdown } from '../components/ui/Dropdown'
 import { EmptyState } from '../components/shared/States'
+import { API_BASE_URL } from '../lib/auth-client'
 import {
   ORDER_TYPES,
   money,
@@ -17,10 +18,23 @@ import {
   type OrderType,
 } from '../features/orders/menuData'
 
+interface CreateOrderResponse {
+  success?: boolean
+  alreadyCreated?: boolean
+  order?: {
+    id: string
+    order_number: string
+    status: string
+    total_amount: string | number
+  }
+  error?: string
+}
+
 export function CustomerLayout() {
   useRouteFocus()
 
   const [searchParams] = useSearchParams()
+  const restaurantId = searchParams.get('restaurantId')
 
   const restaurantQuery = searchParams.toString()
 
@@ -36,8 +50,15 @@ export function CustomerLayout() {
   const [lines, setLines] = useState<CartLine[]>([])
   const [type, setType] = useState<OrderType>(ORDER_TYPES[0])
   const [query, setQuery] = useState('')
-  const [previewed, setPreviewed] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+
+  const [submitting, setSubmitting] = useState(false)
+  const [checkoutError, setCheckoutError] = useState('')
+  const [orderConfirmation, setOrderConfirmation] = useState('')
+
+  const [idempotencyKey, setIdempotencyKey] = useState(
+    () => crypto.randomUUID()
+  )
 
   const [customer, setCustomer] = useState({
     name: '',
@@ -50,7 +71,10 @@ export function CustomerLayout() {
   const total = lines.reduce((n, l) => n + l.qty * l.unit, 0)
 
   const add: CustomerCtx['add'] = (l, qty) => {
-    setPreviewed(false)
+    setCheckoutError('')
+    setOrderConfirmation('')
+    setIdempotencyKey(crypto.randomUUID())
+
     setLines(ls =>
       ls.some(x => x.key === l.key)
         ? ls.map(x =>
@@ -61,7 +85,10 @@ export function CustomerLayout() {
   }
 
   const change = (key: string, d: number) => {
-    setPreviewed(false)
+    setCheckoutError('')
+    setOrderConfirmation('')
+    setIdempotencyKey(crypto.randomUUID())
+
     setLines(ls =>
       ls
         .map(l =>
@@ -69,6 +96,81 @@ export function CustomerLayout() {
         )
         .filter(l => l.qty > 0)
     )
+  }
+
+  const placeOrder = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+
+    if (submitting || lines.length === 0) return
+
+    if (!restaurantId) {
+      setCheckoutError('Restaurant ID is missing. Please reopen the restaurant menu.')
+      return
+    }
+
+    setSubmitting(true)
+    setCheckoutError('')
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            customerName: customer.name.trim(),
+            customerPhone: customer.phone.trim(),
+            deliveryAddress: customer.address.trim(),
+            notes: customer.notes.trim(),
+            orderType: type,
+            idempotencyKey,
+            items: lines.map(line => ({
+              menuItemId: line.key,
+              quantity: line.qty,
+            })),
+          }),
+        }
+      )
+
+      const data = await response.json() as CreateOrderResponse
+
+      if (!response.ok || !data.order) {
+        throw new Error(data.error || 'Unable to place your order.')
+      }
+
+      setOrderConfirmation(
+        `Order ${data.order.order_number} placed successfully. Status: ${data.order.status}.`
+      )
+
+      setLines([])
+      setCustomer({
+        name: '',
+        phone: '',
+        address: '',
+        notes: '',
+      })
+
+      setIdempotencyKey(crypto.randomUUID())
+      setCheckoutOpen(false)
+      setCartOpen(true)
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const clearCart = () => {
+    setLines([])
+    setCheckoutError('')
+    setOrderConfirmation('')
+    setIdempotencyKey(crypto.randomUUID())
   }
 
   return (
@@ -131,13 +233,17 @@ export function CustomerLayout() {
         <p className="mb-3 text-xs text-taupe">
           {count} {count === 1 ? 'item' : 'items'} in your cart · {type}
           <br />
-          Demonstration only. Nothing is ordered or paid.
+          Review your items before placing the order.
         </p>
 
         {lines.length === 0 ? (
           <EmptyState
-            title="Cart is empty"
-            description="Add a sample item from the menu."
+            title={orderConfirmation ? 'Order submitted' : 'Cart is empty'}
+            description={
+              orderConfirmation
+                ? 'Your order has been sent to the restaurant.'
+                : 'Add an item from the menu to get started.'
+            }
           />
         ) : (
           <>
@@ -184,21 +290,30 @@ export function CustomerLayout() {
           </>
         )}
 
-        {previewed && (
+        {orderConfirmation && (
           <p
             role="status"
             className="mt-4 rounded-card border border-sand bg-white p-3 text-sm"
           >
-            Demo only: no order was sent and no payment was taken.
-            Real ordering will be connected later.
+            {orderConfirmation}
+          </p>
+        )}
+
+        {checkoutError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-card border border-sand p-3 text-sm text-red-700"
+          >
+            {checkoutError}
           </p>
         )}
 
         <div className="mt-6 flex gap-3">
           <Button
             className="flex-1"
-            disabled={lines.length === 0}
+            disabled={lines.length === 0 || submitting}
             onClick={() => {
+              setCheckoutError('')
               setCartOpen(false)
               setCheckoutOpen(true)
             }}
@@ -208,11 +323,8 @@ export function CustomerLayout() {
 
           <Button
             variant="secondary"
-            disabled={lines.length === 0}
-            onClick={() => {
-              setLines([])
-              setPreviewed(false)
-            }}
+            disabled={lines.length === 0 || submitting}
+            onClick={clearCart}
           >
             Clear cart
           </Button>
@@ -222,25 +334,20 @@ export function CustomerLayout() {
       {/* CHECKOUT MODAL */}
       <Modal
         open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={() => {
+          if (!submitting) setCheckoutOpen(false)
+        }}
         title="Checkout details"
       >
-        <form
-          className="space-y-4"
-          onSubmit={e => {
-            e.preventDefault()
-            setPreviewed(true)
-            setCheckoutOpen(false)
-            setCartOpen(true)
-          }}
-        >
+        <form className="space-y-4" onSubmit={placeOrder}>
           <p className="text-sm text-taupe">
-            Enter your details to review this demo order.
+            Enter your details to place your order.
           </p>
 
           <Input
             label="Customer name"
             required
+            maxLength={150}
             value={customer.name}
             onChange={e =>
               setCustomer({ ...customer, name: e.target.value })
@@ -273,6 +380,7 @@ export function CustomerLayout() {
               <textarea
                 id="delivery-address"
                 required
+                maxLength={500}
                 value={customer.address}
                 onChange={e =>
                   setCustomer({ ...customer, address: e.target.value })
@@ -294,6 +402,7 @@ export function CustomerLayout() {
 
             <textarea
               id="order-notes"
+              maxLength={1000}
               value={customer.notes}
               onChange={e =>
                 setCustomer({ ...customer, notes: e.target.value })
@@ -317,7 +426,7 @@ export function CustomerLayout() {
           </div>
 
           <p className="text-xs text-taupe">
-            Demo only. This will not place a real order or take payment.
+            Your order will be sent to the restaurant. Online payment is not integrated yet.
           </p>
 
           <div className="flex gap-3">
@@ -325,6 +434,7 @@ export function CustomerLayout() {
               type="button"
               variant="secondary"
               className="flex-1"
+              disabled={submitting}
               onClick={() => {
                 setCheckoutOpen(false)
                 setCartOpen(true)
@@ -333,8 +443,12 @@ export function CustomerLayout() {
               Back to cart
             </Button>
 
-            <Button type="submit" className="flex-1">
-              Review details (demo)
+            <Button
+              type="submit"
+              className="flex-1"
+              disabled={submitting || lines.length === 0}
+            >
+              {submitting ? 'Placing order...' : 'Place order'}
             </Button>
           </div>
         </form>
