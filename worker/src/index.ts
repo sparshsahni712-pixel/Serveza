@@ -3358,9 +3358,23 @@ if (!userId) {
 
       return json({ error: 'Not found' }, 404, cors)
     } catch (error) {
-      console.error('Serveza API request failed:', {
-        name: error instanceof Error ? error.name : 'UnknownError',
-      })
+      const dbError = error as {
+  code?: unknown
+  cause?: {
+    code?: unknown
+    message?: unknown
+  }
+}
+
+console.error('Serveza API request failed:', {
+  path: url.pathname,
+  method: request.method,
+  name: error instanceof Error ? error.name : 'UnknownError',
+  message: error instanceof Error ? error.message : String(error),
+  code: dbError.code ?? null,
+  causeCode: dbError.cause?.code ?? null,
+  causeMessage: dbError.cause?.message ?? null,
+})
 
       if (url.pathname.startsWith('/api/auth/')) {
       
