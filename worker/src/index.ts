@@ -362,7 +362,7 @@ async fetch(
             select id, name, price
             from menu_items
             where restaurant_id = ${restaurantId}::uuid
-              and id in (${tx.join(menuItemIds)})
+              and id = any(${dbSql.array(menuItemIds, 2950)}::uuid[])
               and is_available = true
               and (
                 category_id is null
