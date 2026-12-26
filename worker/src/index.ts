@@ -1841,7 +1841,158 @@ async fetch(
 
         return json({ error: 'Method not allowed' }, 405, cors)
       }
-      
+            // Phase 3: Restaurant Tax Settings API
+      if (url.pathname === '/api/tenant/tax-settings') {
+        if (!['GET', 'PATCH'].includes(request.method)) {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        // Read current tax settings.
+        if (request.method === 'GET') {
+          const result = await withRestaurantPermission(
+            {
+              sql: dbSql,
+              userId,
+              restaurantId,
+              permission: 'restaurant.manage',
+            },
+            async (tx) => {
+              const rows = await tx`
+                select
+                  tax_enabled,
+                  tax_rate,
+                  tax_inclusive,
+                  updated_at
+                from restaurant_tax_settings
+                where restaurant_id = ${restaurantId}::uuid
+                limit 1
+              `
+
+              return rows[0] ?? {
+                tax_enabled: false,
+                tax_rate: '0.00',
+                tax_inclusive: false,
+                updated_at: null,
+              }
+            },
+          )
+
+          if (!result.ok) {
+            return json({ error: result.error }, result.status, cors)
+          }
+
+          return json({
+            settings: result.value,
+          }, 200, cors)
+        }
+
+        // Update tax settings.
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const input = body as {
+          taxEnabled?: unknown
+          taxRate?: unknown
+          taxInclusive?: unknown
+        }
+
+        if (typeof input.taxEnabled !== 'boolean') {
+          return json({ error: 'taxEnabled must be true or false' }, 400, cors)
+        }
+
+        if (
+          typeof input.taxRate !== 'number' ||
+          !Number.isFinite(input.taxRate) ||
+          input.taxRate < 0 ||
+          input.taxRate > 100 ||
+          Math.round(input.taxRate * 100) !== input.taxRate * 100
+        ) {
+          return json({
+            error: 'Tax rate must be between 0 and 100 with at most 2 decimal places',
+          }, 400, cors)
+        }
+
+        if (typeof input.taxInclusive !== 'boolean') {
+          return json({ error: 'taxInclusive must be true or false' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'restaurant.manage',
+          },
+          async (tx) => {
+            const rows = await tx`
+              insert into restaurant_tax_settings (
+                restaurant_id,
+                tax_enabled,
+                tax_rate,
+                tax_inclusive,
+                updated_at
+              )
+              values (
+                ${restaurantId}::uuid,
+                ${input.taxEnabled},
+                ${input.taxRate},
+                ${input.taxInclusive},
+                now()
+              )
+              on conflict (restaurant_id)
+              do update set
+                tax_enabled = excluded.tax_enabled,
+                tax_rate = excluded.tax_rate,
+                tax_inclusive = excluded.tax_inclusive,
+                updated_at = now()
+              returning
+                tax_enabled,
+                tax_rate,
+                tax_inclusive,
+                updated_at
+            `
+
+            return rows[0]
+          },
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        return json({
+          success: true,
+          settings: result.value,
+        }, 200, cors)
+      }
       // Phase 3: Menu Categories API
       if (url.pathname === '/api/tenant/menu/categories') {
         if (!['GET', 'POST'].includes(request.method)) {
