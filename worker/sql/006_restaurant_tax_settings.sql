@@ -1,4 +1,3 @@
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.restaurant_tax_settings (
