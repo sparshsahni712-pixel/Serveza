@@ -479,10 +479,13 @@ async fetch(
               customer_phone,
               delivery_address,
               notes,
-              subtotal,
+                            subtotal,
               tax_amount,
               discount_amount,
               total_amount,
+              tax_enabled,
+              tax_rate,
+              tax_inclusive,
               idempotency_key
             )
             values (
@@ -495,10 +498,13 @@ async fetch(
               ${customerPhone},
               ${orderType === 'delivery' ? deliveryAddress : null},
               ${notes || null},
-              ${subtotal},
+                            ${subtotal},
               ${taxAmount},
               ${discountAmount},
               ${totalAmount},
+              ${taxEnabled},
+              ${taxEnabled ? taxRate : 0},
+              ${taxInclusive},
               ${idempotencyKey}::uuid
             )
             on conflict (restaurant_id, idempotency_key)
