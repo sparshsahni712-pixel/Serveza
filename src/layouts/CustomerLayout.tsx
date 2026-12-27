@@ -75,7 +75,35 @@ export function CustomerLayout() {
     address: '',
     notes: '',
   })
+useEffect(() => {
+  let cancelled = false
 
+  async function loadTaxSettings() {
+    if (!restaurantId) return
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/menu`
+      )
+
+      if (!response.ok) return
+
+      const data = await response.json()
+
+      if (!cancelled && data.taxSettings) {
+        setTaxSettings(data.taxSettings)
+      }
+    } catch {
+      // Keep default tax settings if the request fails.
+    }
+  }
+
+  loadTaxSettings()
+
+  return () => {
+    cancelled = true
+  }
+}, [restaurantId])
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const total = lines.reduce((n, l) => n + l.qty * l.unit, 0)
 
