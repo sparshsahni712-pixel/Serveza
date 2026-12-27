@@ -348,9 +348,6 @@ setTrackingError('')
         </div>
       </header>
 
-        <Outlet context={{ add, type, setType, query } satisfies CustomerCtx} />
-      </main>
-
       <main
   id="main"
   tabIndex={-1}
