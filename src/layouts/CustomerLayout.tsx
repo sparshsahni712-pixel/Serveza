@@ -22,10 +22,13 @@ interface CreateOrderResponse {
   success?: boolean
   alreadyCreated?: boolean
   order?: {
-    id: string
-    order_number: string
-    status: string
-    total_amount: string | number
+  id: string
+  order_number: string
+  status: string
+  total_amount: string | number
+  tracking_token: string
+  updated_at: string
+    }
   }
   error?: string
 }
