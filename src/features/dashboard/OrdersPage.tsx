@@ -15,7 +15,10 @@ type Order = {
   status: string
   customer_name: string | null
   customer_phone: string | null
-  total_amount: string | number
+  subtotal: string | number
+tax_amount: string | number
+discount_amount: string | number
+total_amount: string | number
   notes: string | null
   created_at: string
   item_count: number
