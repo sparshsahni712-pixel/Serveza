@@ -403,7 +403,7 @@ async fetch(
             }
           })
 
-          const subtotalPaise = orderLines.reduce(
+          let subtotalPaise = orderLines.reduce(
             (sum, item) =>
               sum + Math.round(item.lineTotal * 100),
             0
