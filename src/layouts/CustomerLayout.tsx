@@ -355,7 +355,35 @@ setTrackingError('')
       >
         <Outlet context={{ add, type, setType, query } satisfies CustomerCtx} />
       </main>
+{trackingOrder && (
+  <section className="mb-6 rounded-card border border-sand bg-white p-4">
+    <h2 className="font-heading text-xl font-bold">
+      Track your order
+    </h2>
 
+    <p className="mt-2 text-sm text-taupe">
+      Order #{trackingOrder.order_number}
+    </p>
+
+    <p className="mt-3 text-lg font-semibold capitalize">
+      {trackingOrder.status.replaceAll('_', ' ')}
+    </p>
+
+    <p className="mt-2 text-xs text-taupe">
+      {trackingOrder.status.toLowerCase() === 'served'
+        ? 'Your order has been served.'
+        : trackingOrder.status.toLowerCase() === 'cancelled'
+          ? 'This order was cancelled.'
+          : 'Status refreshes automatically every 5 seconds.'}
+    </p>
+
+    {trackingError && (
+      <p role="status" className="mt-2 text-xs text-red-700">
+        {trackingError}
+      </p>
+    )}
+  </section>
+)}
       {/* CART MODAL */}
       <Modal
         open={cartOpen}
