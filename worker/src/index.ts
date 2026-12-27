@@ -440,19 +440,19 @@ async fetch(
           let totalAmountPaise = subtotalPaise
 
           if (taxEnabled && taxRate > 0) {
-            if (taxInclusive) {
-  const grossAmountPaise = subtotalPaise
+                        if (taxInclusive) {
+              const grossAmountPaise = subtotalPaise
 
-  const netAmountPaise = Math.round(
-    (grossAmountPaise * 100) / (100 + taxRate)
-  )
+              const netAmountPaise = Math.round(
+                (grossAmountPaise * 100) / (100 + taxRate)
+              )
 
-  subtotalPaise = netAmountPaise
-  taxAmountPaise =
-    grossAmountPaise - netAmountPaise
+              subtotalPaise = netAmountPaise
+              taxAmountPaise =
+                grossAmountPaise - netAmountPaise
 
-  totalAmountPaise = grossAmountPaise 
-         } else {
+              totalAmountPaise = grossAmountPaise
+            } else {
               taxAmountPaise = Math.round(
                 (subtotalPaise * taxRate) / 100
               )
