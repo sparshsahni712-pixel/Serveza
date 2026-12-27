@@ -72,7 +72,8 @@ export function CustomerLayout() {
   const [submitting, setSubmitting] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
   const [orderConfirmation, setOrderConfirmation] = useState('')
-
+const [trackingOrder, setTrackingOrder] = useState<TrackingOrder | null>(null)
+const [trackingError, setTrackingError] = useState('')
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => crypto.randomUUID()
   )
