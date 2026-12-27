@@ -125,6 +125,18 @@ async fetch(
           if (restaurants.length === 0) {
             return null
           }
+          const taxSettingsRows = await tx`
+  select tax_enabled, tax_rate, tax_inclusive
+  from restaurant_tax_settings
+  where restaurant_id = ${restaurantId}::uuid
+  limit 1
+`
+
+const taxSettings = taxSettingsRows[0] ?? {
+  tax_enabled: false,
+  tax_rate: 0,
+  tax_inclusive: false,
+}
 
           const categories = await tx`
             select id, name, description, sort_order
