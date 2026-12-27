@@ -172,6 +172,7 @@ const taxSettings = taxSettingsRows[0] ?? {
 
           return {
             restaurant: restaurants[0],
+            taxSettings,
             categories: categories.map((category) => ({
               ...category,
               items: items.filter(
