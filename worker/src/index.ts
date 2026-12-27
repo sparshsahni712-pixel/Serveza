@@ -440,7 +440,7 @@ async fetch(
           let totalAmountPaise = subtotalPaise
 
           if (taxEnabled && taxRate > 0) {
-                        if (taxInclusive) {
+                    if (taxInclusive) {
               const grossAmountPaise = subtotalPaise
 
               const netAmountPaise = Math.round(
