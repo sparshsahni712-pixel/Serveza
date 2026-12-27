@@ -311,6 +311,7 @@ export function OrdersPage() {
                       {label(order.status)}
                     </span>
                   </div>
+                   </div> 
                                   <div className="mt-4 rounded-card border border-sand p-3 text-sm">
                   <div className="flex justify-between">
                     <span className="text-taupe">Subtotal</span>
