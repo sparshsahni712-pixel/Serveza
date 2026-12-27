@@ -515,6 +515,7 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
     <strong>{money(displayTotal)}</strong>
   </p>
           </div>
+          </div>
 
           <p className="text-xs text-taupe">
             Your order will be sent to the restaurant. Online payment is not integrated yet.
