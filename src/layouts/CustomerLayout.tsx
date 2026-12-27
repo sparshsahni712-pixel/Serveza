@@ -495,10 +495,25 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
               <strong>{type}</strong>
             </p>
 
-            <p className="mt-2 flex justify-between">
-              <span>Subtotal</span>
-              <strong>{money(total)}</strong>
-            </p>
+            <div className="mt-2 space-y-2">
+  <p className="flex justify-between">
+    <span>Subtotal</span>
+    <strong>{money(displaySubtotal)}</strong>
+  </p>
+
+  {taxSettings.tax_enabled && (
+    <p className="flex justify-between">
+      <span>
+        Tax {taxSettings.tax_inclusive ? 'included' : ''} ({taxRate}%)
+      </span>
+      <strong>{money(displayTax)}</strong>
+    </p>
+  )}
+
+  <p className="flex justify-between border-t border-sand pt-2 font-semibold">
+    <span>Total</span>
+    <strong>{money(displayTotal)}</strong>
+  </p>
           </div>
 
           <p className="text-xs text-taupe">
