@@ -194,6 +194,62 @@ const taxSettings = taxSettingsRows[0] ?? {
 
         return json(result, 200, responseHeaders)
       }
+      // Phase 3: Public customer order tracking
+const publicOrderTrackingMatch = url.pathname.match(
+  /^\/api\/public\/restaurants\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/orders\/track\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
+)
+
+if (publicOrderTrackingMatch) {
+  if (request.method !== 'GET') {
+    return json({ error: 'Method not allowed' }, 405, cors)
+  }
+
+  const restaurantId = publicOrderTrackingMatch[1]
+  const trackingToken = publicOrderTrackingMatch[2]
+
+  const result = await dbSql.begin(async (tx) => {
+    await tx`
+      select set_config(
+        'app.current_tenant_id',
+        ${restaurantId},
+        true
+      )
+    `
+
+    const orders = await tx`
+      select
+        order_number,
+        status,
+        updated_at
+      from orders
+      where restaurant_id = ${restaurantId}::uuid
+        and tracking_token = ${trackingToken}::uuid
+      limit 1
+    `
+
+    return orders[0] ?? null
+  })
+
+  const responseHeaders = new Headers(cors)
+  responseHeaders.set('Cache-Control', 'no-store')
+
+  if (!result) {
+    return json(
+      { error: 'Order not found' },
+      404,
+      responseHeaders
+    )
+  }
+
+  return json(
+    {
+      success: true,
+      order: result,
+    },
+    200,
+    responseHeaders
+  )
+}
 
       // Phase 3: Public customer checkout and order creation
       const publicOrderMatch = url.pathname.match(
@@ -328,7 +384,7 @@ const taxSettings = taxSettingsRows[0] ?? {
           `
 
           const existing = await tx`
-            select id, order_number, status, total_amount
+            select id, order_number, status, total_amount, tracking_token, updated_at
             from orders
             where restaurant_id = ${restaurantId}::uuid
               and idempotency_key = ${idempotencyKey}::uuid
@@ -526,12 +582,12 @@ const taxSettings = taxSettingsRows[0] ?? {
             on conflict (restaurant_id, idempotency_key)
               where idempotency_key is not null
             do nothing
-            returning id, order_number, status, total_amount
+            returning id, order_number, status, total_amount, tracking_token, updated_at
           `
 
           if (insertedOrders.length === 0) {
             const duplicate = await tx`
-              select id, order_number, status, total_amount
+              select id, order_number, status, total_amount, tracking_token, updated_at
               from orders
               where restaurant_id = ${restaurantId}::uuid
                 and idempotency_key = ${idempotencyKey}::uuid
