@@ -464,10 +464,6 @@ async fetch(
           const discountAmount = 0
           const totalAmount = totalAmountPaise / 100
 
-          // Tax remains zero until restaurant tax configuration is implemented.
-          const taxAmount = 0
-          const discountAmount = 0
-          const totalAmount = subtotal
 
           const orderNumber =
             `SZ-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
