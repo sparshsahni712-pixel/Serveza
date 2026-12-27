@@ -1,6 +1,6 @@
 
 import { SkipLink } from '../components/shared/SkipLink'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouteFocus } from '../hooks/useRouteFocus'
 import { Link, Outlet, useSearchParams } from 'react-router-dom'
 import { ShoppingBag } from 'lucide-react'
