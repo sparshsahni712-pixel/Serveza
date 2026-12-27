@@ -113,6 +113,58 @@ useEffect(() => {
     cancelled = true
   }
 }, [restaurantId])
+  useEffect(() => {
+  if (!restaurantId || !trackingOrder?.tracking_token) return
+
+  let cancelled = false
+  const terminalStatuses = ['served', 'cancelled']
+
+  async function refreshTracking() {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingOrder!.tracking_token)}`
+      )
+
+      if (!response.ok) {
+        throw new Error('Unable to refresh order status.')
+      }
+
+      const data = await response.json()
+
+      if (!cancelled && data.order) {
+        setTrackingOrder(current =>
+          current
+            ? {
+                ...current,
+                status: data.order.status,
+                updated_at: data.order.updated_at,
+              }
+            : current
+        )
+        setTrackingError('')
+      }
+    } catch {
+      if (!cancelled) {
+        setTrackingError('Live status temporarily unavailable. Retrying...')
+      }
+    }
+  }
+
+  refreshTracking()
+
+  if (terminalStatuses.includes(trackingOrder.status.toLowerCase())) {
+    return () => {
+      cancelled = true
+    }
+  }
+
+  const interval = window.setInterval(refreshTracking, 5000)
+
+  return () => {
+    cancelled = true
+    window.clearInterval(interval)
+  }
+}, [restaurantId, trackingOrder?.tracking_token, trackingOrder?.status])
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const total = lines.reduce((n, l) => n + l.qty * l.unit, 0)
   const taxRate = taxSettings.tax_enabled
