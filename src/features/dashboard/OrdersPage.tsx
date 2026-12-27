@@ -311,6 +311,28 @@ export function OrdersPage() {
                       {label(order.status)}
                     </span>
                   </div>
+                                  <div className="mt-4 rounded-card border border-sand p-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-taupe">Subtotal</span>
+                    <span>{money(order.subtotal)}</span>
+                  </div>
+
+                  <div className="mt-2 flex justify-between">
+                    <span className="text-taupe">Tax</span>
+                    <span>{money(order.tax_amount)}</span>
+                  </div>
+
+                  {Number(order.discount_amount) > 0 && (
+                    <div className="mt-2 flex justify-between">
+                      <span className="text-taupe">Discount</span>
+                      <span>−{money(order.discount_amount)}</span>
+                    </div>
+                  )}
+
+                  <div className="mt-2 flex justify-between border-t border-sand pt-2 font-semibold">
+                    <span>Total</span>
+                    <span>{money(order.total_amount)}</span>
+                </div>
                 </div>
 
                 {order.notes && (
