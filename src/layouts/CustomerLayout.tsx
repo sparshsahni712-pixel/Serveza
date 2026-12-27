@@ -55,6 +55,11 @@ export function CustomerLayout() {
   const [type, setType] = useState<OrderType>(ORDER_TYPES[0])
   const [query, setQuery] = useState('')
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [taxSettings, setTaxSettings] = useState<PublicTaxSettings>({
+  tax_enabled: false,
+  tax_rate: 0,
+  tax_inclusive: false,
+})
 
   const [submitting, setSubmitting] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
