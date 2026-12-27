@@ -106,6 +106,29 @@ useEffect(() => {
 }, [restaurantId])
   const count = lines.reduce((n, l) => n + l.qty, 0)
   const total = lines.reduce((n, l) => n + l.qty * l.unit, 0)
+  const taxRate = taxSettings.tax_enabled
+  ? Number(taxSettings.tax_rate)
+  : 0
+
+const subtotalPaise = Math.round(total * 100)
+
+const taxPaise = taxRate > 0
+  ? taxSettings.tax_inclusive
+    ? subtotalPaise - Math.round(
+        (subtotalPaise * 100) / (100 + taxRate)
+      )
+    : Math.round((subtotalPaise * taxRate) / 100)
+  : 0
+
+const displaySubtotal = taxSettings.tax_enabled && taxSettings.tax_inclusive
+  ? (subtotalPaise - taxPaise) / 100
+  : total
+
+const displayTax = taxPaise / 100
+
+const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
+  ? (subtotalPaise + taxPaise) / 100
+  : total
 
   const add: CustomerCtx['add'] = (l, qty) => {
     setCheckoutError('')
