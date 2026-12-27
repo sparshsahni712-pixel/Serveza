@@ -37,6 +37,12 @@ interface PublicTaxSettings {
   tax_rate: string | number
   tax_inclusive: boolean
 }
+interface TrackingOrder {
+  order_number: string
+  status: string
+  updated_at: string
+  tracking_token: string
+}
 export function CustomerLayout() {
   useRouteFocus()
 
