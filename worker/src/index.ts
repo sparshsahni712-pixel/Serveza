@@ -382,30 +382,87 @@ async fetch(
             }
           }
 
-          const orderLines = requestedItems.map((requested) => {
+                    const orderLines = requestedItems.map((requested) => {
             const menuItem = menuItems.find(
               (item) => item.id === requested.menuItemId
             )!
 
-            const unitPrice = Number(menuItem.price)
+            const unitPricePaise = Math.round(
+              Number(menuItem.price) * 100
+            )
+
+            const lineTotalPaise =
+              unitPricePaise * requested.quantity
 
             return {
               menuItemId: requested.menuItemId,
               name: menuItem.name,
               quantity: requested.quantity,
-              unitPrice,
-              lineTotal: Math.round(
-                unitPrice * requested.quantity * 100
-              ) / 100,
+              unitPrice: unitPricePaise / 100,
+              lineTotal: lineTotalPaise / 100,
             }
           })
 
-          const subtotal = Math.round(
-            orderLines.reduce(
-              (sum, item) => sum + item.lineTotal,
-              0
-            ) * 100
-          ) / 100
+          const subtotalPaise = orderLines.reduce(
+            (sum, item) =>
+              sum + Math.round(item.lineTotal * 100),
+            0
+          )
+
+          const taxSettingsRows = await tx`
+            select tax_enabled, tax_rate, tax_inclusive
+            from restaurant_tax_settings
+            where restaurant_id = ${restaurantId}::uuid
+            limit 1
+          `
+
+          const taxSettings = taxSettingsRows[0] ?? {
+            tax_enabled: false,
+            tax_rate: '0',
+            tax_inclusive: false,
+          }
+
+          const taxEnabled = taxSettings.tax_enabled === true
+          const configuredTaxRate = Number(taxSettings.tax_rate)
+
+          const taxRate =
+            taxEnabled &&
+            Number.isFinite(configuredTaxRate) &&
+            configuredTaxRate >= 0 &&
+            configuredTaxRate <= 100
+              ? configuredTaxRate
+              : 0
+
+          const taxInclusive =
+            taxEnabled && taxSettings.tax_inclusive === true
+
+          let taxAmountPaise = 0
+          let totalAmountPaise = subtotalPaise
+
+          if (taxEnabled && taxRate > 0) {
+            if (taxInclusive) {
+              const netAmountPaise = Math.round(
+                (subtotalPaise * 100) / (100 + taxRate)
+              )
+
+              taxAmountPaise =
+                subtotalPaise - netAmountPaise
+
+              totalAmountPaise = subtotalPaise
+            } else {
+              taxAmountPaise = Math.round(
+                (subtotalPaise * taxRate) / 100
+              )
+
+              totalAmountPaise =
+                subtotalPaise + taxAmountPaise
+            }
+          }
+
+          const subtotal = subtotalPaise / 100
+          const taxAmount = taxAmountPaise / 100
+          const discountAmount = 0
+          const totalAmount = totalAmountPaise / 100
 
           // Tax remains zero until restaurant tax configuration is implemented.
           const taxAmount = 0
