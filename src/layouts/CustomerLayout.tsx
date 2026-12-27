@@ -29,7 +29,11 @@ interface CreateOrderResponse {
   }
   error?: string
 }
-
+interface PublicTaxSettings {
+  tax_enabled: boolean
+  tax_rate: string | number
+  tax_inclusive: boolean
+}
 export function CustomerLayout() {
   useRouteFocus()
 
