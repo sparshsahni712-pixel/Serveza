@@ -451,7 +451,8 @@ async fetch(
   taxAmountPaise =
     grossAmountPaise - netAmountPaise
 
-  totalAmountPaise = grossAmountPaise} else {
+  totalAmountPaise = grossAmountPaise 
+            } else {
               taxAmountPaise = Math.round(
                 (subtotalPaise * taxRate) / 100
               )
