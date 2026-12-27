@@ -348,11 +348,6 @@ setTrackingError('')
         </div>
       </header>
 
-      <main
-        id="main"
-        tabIndex={-1}
-        className="focus:outline-none mx-auto max-w-5xl p-4 md:p-8"
-      >
         <Outlet context={{ add, type, setType, query } satisfies CustomerCtx} />
       </main>
 
