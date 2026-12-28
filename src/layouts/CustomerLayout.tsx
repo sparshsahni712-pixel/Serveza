@@ -114,8 +114,13 @@ useEffect(() => {
   }
 }, [restaurantId])
   useEffect(() => {
-  const trackingToken = trackingOrder?.tracking_token
-if (!restaurantId || !trackingToken) return
+    const trackingToken = trackingOrder?.tracking_token
+
+  if (typeof restaurantId !== 'string' || typeof trackingToken !== 'string') {
+    return
+  }
+
+  const trackingUrl = `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}`
 
   let cancelled = false
   const terminalStatuses = ['served', 'cancelled']
