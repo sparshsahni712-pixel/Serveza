@@ -123,7 +123,7 @@ if (!restaurantId || !trackingToken) return
   async function refreshTracking() {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}
+        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}`}
       )
 
       if (!response.ok) {
