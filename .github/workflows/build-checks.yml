@@ -32,6 +32,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high
+
       - name: Build frontend
         run: npm run build
 
@@ -49,6 +52,8 @@ jobs:
 
       - name: Install Worker dependencies
         run: npm ci --prefix worker --ignore-scripts
+      - name: Audit Worker dependencies
+        run: npm audit --prefix worker --audit-level=high
 
       - name: Typecheck Worker
         run: npm run build:worker
