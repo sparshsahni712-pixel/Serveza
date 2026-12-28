@@ -2,12 +2,14 @@ name: Serveza build checks
 
 on:
   workflow_dispatch:
-  push:
-    branches:
+    push:
+      branches:
       - phase-2-rbac
+      - phase-3-restaurant-operations
   pull_request:
     branches:
       - phase-2-rbac
+      - phase-3-restaurant-operations
 
 permissions:
   contents: read
