@@ -157,7 +157,7 @@ useEffect(() => {
 
   refreshTracking()
 
-  if (terminalStatuses.includes(trackingOrder.status.toLowerCase())) {
+    if (terminalStatuses.includes((trackingOrder?.status ?? '').toLowerCase())) { {
     return () => {
       cancelled = true
     }
