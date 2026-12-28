@@ -22,7 +22,7 @@ jobs:
           cache: npm
           cache-dependency-path: worker/package.json
 
-       - name: Generate lockfile
+      - name: Generate lockfile
         working-directory: worker
         run: |
           rm -f package-lock.json
