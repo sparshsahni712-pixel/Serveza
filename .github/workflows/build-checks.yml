@@ -48,7 +48,7 @@ jobs:
           node-version: 22
 
       - name: Install Worker dependencies
-        run: npm install --prefix worker --ignore-scripts
+        run: npm ci --prefix worker --ignore-scripts
 
       - name: Typecheck Worker
         run: npm run build:worker
