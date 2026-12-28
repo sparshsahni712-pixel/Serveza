@@ -127,9 +127,8 @@ useEffect(() => {
 
   async function refreshTracking() {
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}`
-      )
+            const response = await fetch(trackingUrl)
+    
 
       if (!response.ok) {
         throw new Error('Unable to refresh order status.')
