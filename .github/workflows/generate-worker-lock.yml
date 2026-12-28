@@ -22,9 +22,11 @@ jobs:
           cache: npm
           cache-dependency-path: worker/package.json
 
-      - name: Generate lockfile
+       - name: Generate lockfile
         working-directory: worker
-        run: npm install --package-lock-only
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only
 
       - name: Upload lockfile
         uses: actions/upload-artifact@v4
