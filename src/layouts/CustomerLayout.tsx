@@ -114,7 +114,8 @@ useEffect(() => {
   }
 }, [restaurantId])
   useEffect(() => {
-  if (!restaurantId || !trackingOrder?.tracking_token) return
+  const trackingToken = trackingOrder?.tracking_token
+if (!restaurantId || !trackingToken) return
 
   let cancelled = false
   const terminalStatuses = ['served', 'cancelled']
@@ -122,7 +123,7 @@ useEffect(() => {
   async function refreshTracking() {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingOrder!.tracking_token)}`
+        `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}
       )
 
       if (!response.ok) {
@@ -364,7 +365,7 @@ setTrackingError('')
       </p>
 
       <p className="mt-3 text-lg font-semibold capitalize">
-        {trackingOrder.status.replaceAll('_', ' ')}
+        {trackingOrder.status.replace(/_/g, ' ')}
       </p>
 
       <p className="mt-2 text-xs text-taupe">
