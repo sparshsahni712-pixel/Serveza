@@ -3664,5 +3664,11 @@ if (!userId) {
           error: 'Authentication service error',
         }, 500, cors)
       }
-
       return json({ error: 'Internal server error' }, 500, cors)
+          } finally {
+      if (sql) {
+        await sql.end({ timeout: 2 })
+      }
+    }
+  },
+}
