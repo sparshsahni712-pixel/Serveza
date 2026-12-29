@@ -3639,50 +3639,30 @@ if (!userId) {
       }
 
       return json({ error: 'Not found' }, 404, cors)
-    } catch (error) {
+        } catch (error) {
       const dbError = error as {
-  code?: unknown
-  cause?: {
-    code?: unknown
-    message?: unknown
-  }
-}
+        code?: unknown
+        cause?: {
+          code?: unknown
+          message?: unknown
+        }
+      }
 
-console.error('Serveza API request failed:', {
-  path: url.pathname,
-  method: request.method,
-  name: error instanceof Error ? error.name : 'UnknownError',
-  message: error instanceof Error ? error.message : String(error),
-  code: dbError.code ?? null,
-  causeCode: dbError.cause?.code ?? null,
-  causeMessage: dbError.cause?.message ?? null,
-})
+      console.error('Serveza API request failed:', {
+        path: url.pathname,
+        method: request.method,
+        name: error instanceof Error ? error.name : 'UnknownError',
+        message: error instanceof Error ? error.message : String(error),
+        code: dbError.code ?? null,
+        causeCode: dbError.cause?.code ?? null,
+        causeMessage: dbError.cause?.message ?? null,
+      })
 
-                   if (url.pathname.startsWith('/api/auth/')) {
+      if (url.pathname.startsWith('/api/auth/')) {
         return json({
           ok: false,
           error: 'Authentication service error',
         }, 500, cors)
-                   }   
-      return json({ error: 'Internal server error' }, 500, cors)
-        const code =
-          typeof dbError.code === 'string'
-            ? dbError.code
-            : typeof dbError.cause?.code === 'string'
-              ? dbError.cause.code
-              : 'NO_DATABASE_ERROR_CODE'
-
-        return json({
-  ok: false,
-  error: 'Authentication service error',
-}, 500, cors)
       }
 
       return json({ error: 'Internal server error' }, 500, cors)
-    } finally {
-      if (sql) {
-        await sql.end({ timeout: 2 })
-      }
-    }
-  },
-      }
