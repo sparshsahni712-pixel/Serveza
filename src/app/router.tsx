@@ -24,6 +24,7 @@ import { KitchenBoard } from '../features/kitchen/KitchenBoard'
 import { WaiterHome } from '../features/waiter/WaiterHome'
 import { CustomerProfilePage } from '../features/orders/CustomerProfilePage'
 import { CustomerMenuPage } from '../features/orders/CustomerMenuPage'
+import { BranchAuthorizationTestPage } from '../features/dashboard/BranchAuthorizationTestPage'
 
 const appRoute = (c: AppConfig): RouteObject => ({
   path: c.base,
@@ -77,6 +78,10 @@ export const router = createBrowserRouter([
     element: <CustomerLayout />,
     children: [
       { index: true, element: <CustomerMenuPage /> },
+{
+  path: '/branch-authorization-test',
+  element: <BranchAuthorizationTestPage />,
+},
       { path: 'profile', element: <CustomerProfilePage /> },
     ],
   },
