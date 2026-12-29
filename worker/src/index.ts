@@ -3676,6 +3676,7 @@ console.error('Serveza API request failed:', {
   ok: false,
   error: 'Authentication service error',
 }, 500, cors)
+      }
 
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
