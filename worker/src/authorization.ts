@@ -101,13 +101,18 @@ export async function withRestaurantPermission<T>(
 
     // If a branch is specified, the membership must belong to that branch.
     if (branchId) {
-      const branchMemberships = await tx`
-        select id
-        from branch_memberships
-        where restaurant_id = ${restaurantId}::uuid
-          and branch_id = ${branchId}::uuid
-          and membership_id = ${membershipId}::uuid
+            const branchMemberships = await tx`
+        select bm.id
+        from branch_memberships bm
+        inner join branches b
+          on b.id = bm.branch_id
+          and b.restaurant_id = bm.restaurant_id
+        where bm.restaurant_id = ${restaurantId}::uuid
+          and bm.branch_id = ${branchId}::uuid
+          and bm.membership_id = ${membershipId}::uuid
+          and b.status = 'active'
         limit 1
+      `
       `
 
       if (branchMemberships.length === 0) {
