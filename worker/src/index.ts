@@ -3674,13 +3674,8 @@ console.error('Serveza API request failed:', {
 
         return json({
   ok: false,
-  errorName: error instanceof Error ? error.name : 'UnknownError',
-  errorMessage: error instanceof Error
-    ? error.message.slice(0, 250)
-    : 'Unknown error',
-  errorCode: code,
+  error: 'Authentication service error',
 }, 500, cors)
-      }
 
       return json({ error: 'Internal server error' }, 500, cors)
     } finally {
