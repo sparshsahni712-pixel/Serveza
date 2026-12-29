@@ -113,7 +113,7 @@ export async function withRestaurantPermission<T>(
           and b.status = 'active'
         limit 1
       `
-      `
+      
 
       if (branchMemberships.length === 0) {
         return {
