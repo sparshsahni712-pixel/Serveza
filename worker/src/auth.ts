@@ -18,10 +18,7 @@ export function createAuth(
   db: Database,
   ctx: ExecutionContext,
 ) {
-  const secure = env.BETTER_AUTH_URL.startsWith(
-    'https://phase-2-rbac-serveza-api.sparshsahni712.workers.dev',
-  )
-
+  const secure = new URL(env.BETTER_AUTH_URL).protocol === 'https:'
   return betterAuth({
     database: drizzleAdapter(db, {
       provider: 'pg',
