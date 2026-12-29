@@ -3658,12 +3658,12 @@ console.error('Serveza API request failed:', {
   causeMessage: dbError.cause?.message ?? null,
 })
 
-      if (url.pathname.startsWith('/api/auth/')) {
-      
-        const dbError = error as {
-          code?: unknown
-          cause?: { code?: unknown }
-        }
+            if (url.pathname.startsWith('/api/auth/')) {
+        return json({
+          ok: false,
+          error: 'Authentication service error',
+        }, 500, cors)
+            }
 
         const code =
           typeof dbError.code === 'string'
