@@ -81,7 +81,7 @@ export const router = createBrowserRouter([
 {
   path: '/branch-authorization-test',
   element: <BranchAuthorizationTestPage />,
-},
+}, 
       { path: 'profile', element: <CustomerProfilePage /> },
     ],
   },
