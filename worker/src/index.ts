@@ -660,22 +660,20 @@ if (publicOrderTrackingMatch) {
             returning id, order_number, status, total_amount, tracking_token, updated_at
           `
 
+          
           if (insertedOrders.length === 0) {
-            const duplicate = await tx`
-              select id, order_number, status, total_amount, tracking_token, updated_at
-              from orders
-              where restaurant_id = ${restaurantId}::uuid
-                and idempotency_key = ${idempotencyKey}::uuid
-              limit 1
-            `
+            const duplicateResult = await findExistingOrder()
+
+            if (duplicateResult) {
+              return duplicateResult
+            }
 
             return {
-              order: duplicate[0],
-              alreadyCreated: true,
+              error: 'Order creation failed after idempotency conflict.',
+              status: 500,
             }
           }
-
-          const order = insertedOrders[0]
+          
 
           for (const item of orderLines) {
             await tx`
