@@ -208,7 +208,7 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
   ? { ...x, qty: Math.min(20, x.qty + qty) }
   : x
           )
-        : [...ls, { ...l, qty }]
+        : [...ls, { ...l, qty: Math.min(20, qty) }]
     )
   }
 
