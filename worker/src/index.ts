@@ -383,13 +383,88 @@ if (publicOrderTrackingMatch) {
             )
           `
 
-          const existing = await tx`
-            select id, order_number, status, total_amount, tracking_token, updated_at
-            from orders
-            where restaurant_id = ${restaurantId}::uuid
-              and idempotency_key = ${idempotencyKey}::uuid
-            limit 1
-          `
+          
+          const findExistingOrder = async () => {
+            const existing = await tx`
+              select
+                id,
+                order_number,
+                status,
+                total_amount,
+                tracking_token,
+                updated_at,
+                customer_name,
+                customer_phone,
+                delivery_address,
+                notes,
+                order_type
+              from orders
+              where restaurant_id = ${restaurantId}::uuid
+                and idempotency_key = ${idempotencyKey}::uuid
+              limit 1
+            `
+
+            if (existing.length === 0) {
+              return null
+            }
+
+            const savedOrder = existing[0]
+
+            const savedItems = await tx`
+              select menu_item_id, quantity
+              from order_items
+              where restaurant_id = ${restaurantId}::uuid
+                and order_id = ${savedOrder.id}::uuid
+            `
+
+            const expectedAddress =
+              orderType === 'delivery' ? deliveryAddress : null
+
+            const expectedNotes = notes || null
+
+            const sameDetails =
+              savedOrder.customer_name === customerName &&
+              savedOrder.customer_phone === customerPhone &&
+              savedOrder.order_type === orderType &&
+              savedOrder.delivery_address === expectedAddress &&
+              savedOrder.notes === expectedNotes &&
+              savedItems.length === requestedItems.length &&
+              requestedItems.every((requested) =>
+                savedItems.some(
+                  (saved) =>
+                    String(saved.menu_item_id).toLowerCase() ===
+                      requested.menuItemId.toLowerCase() &&
+                    Number(saved.quantity) === requested.quantity
+                )
+              )
+
+            if (!sameDetails) {
+              return {
+                error:
+                  'Idempotency key was already used for a different order.',
+                status: 409,
+              }
+            }
+
+            return {
+              order: {
+                id: savedOrder.id,
+                order_number: savedOrder.order_number,
+                status: savedOrder.status,
+                total_amount: savedOrder.total_amount,
+                tracking_token: savedOrder.tracking_token,
+                updated_at: savedOrder.updated_at,
+              },
+              alreadyCreated: true,
+            }
+          }
+
+          const existingResult = await findExistingOrder()
+
+          if (existingResult) {
+            return existingResult
+          }
+          
 
           if (existing.length > 0) {
             return {
