@@ -279,7 +279,13 @@ if (data.order.tracking_token) {
 
   setTrackingError('')
 }
-
+      setLines([])
+setCustomer({
+  name: '',
+  phone: '',
+  address: '',
+  notes: '',
+})
       
 
       setIdempotencyKey(crypto.randomUUID())
