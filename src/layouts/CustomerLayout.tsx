@@ -123,7 +123,7 @@ useEffect(() => {
   const trackingUrl = `${API_BASE_URL}/api/public/restaurants/${encodeURIComponent(restaurantId)}/orders/track/${encodeURIComponent(trackingToken)}`
 
   let cancelled = false
-  const terminalStatuses = ['served', 'cancelled']
+  const terminalStatuses = ['completed', 'cancelled']
 
   async function refreshTracking() {
     try {
