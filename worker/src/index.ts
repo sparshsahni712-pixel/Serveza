@@ -466,13 +466,7 @@ if (publicOrderTrackingMatch) {
           }
           
 
-          if (existing.length > 0) {
-            return {
-              order: existing[0],
-              alreadyCreated: true,
-            }
-          }
-
+          
           const restaurants = await tx`
             select id, currency
             from restaurants
