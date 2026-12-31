@@ -204,7 +204,9 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
     setLines(ls =>
       ls.some(x => x.key === l.key)
         ? ls.map(x =>
-            x.key === l.key ? { ...x, qty: x.qty + qty } : x
+            x.key === l.key
+  ? { ...x, qty: Math.min(20, x.qty + qty) }
+  : x
           )
         : [...ls, { ...l, qty }]
     )
