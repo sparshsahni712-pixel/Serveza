@@ -269,25 +269,18 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
       setOrderConfirmation(
         `Order ${data.order.order_number} placed successfully. Status: ${data.order.status}.`
       )
-if (!data.order?.tracking_token) {
-  throw new Error('Tracking information was not returned.')
+if (data.order.tracking_token) {
+  setTrackingOrder({
+    order_number: data.order.order_number,
+    status: data.order.status,
+    updated_at: data.order.updated_at,
+    tracking_token: data.order.tracking_token,
+  })
+
+  setTrackingError('')
 }
 
-setTrackingOrder({
-  order_number: data.order.order_number,
-  status: data.order.status,
-  updated_at: data.order.updated_at,
-  tracking_token: data.order.tracking_token,
-})
-
-setTrackingError('')
-      setLines([])
-      setCustomer({
-        name: '',
-        phone: '',
-        address: '',
-        notes: '',
-      })
+      
 
       setIdempotencyKey(crypto.randomUUID())
       setCheckoutOpen(false)
