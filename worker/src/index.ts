@@ -263,10 +263,67 @@ if (publicOrderTrackingMatch) {
 
         const restaurantId = publicOrderMatch[1]
 
-        let body: Record<string, unknown>
+                let body: Record<string, unknown>
+        const maxBodyBytes = 16 * 1024
+
+        const contentLength = Number(
+          request.headers.get('content-length') ?? 0
+        )
+
+        if (contentLength > maxBodyBytes) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
 
         try {
-          body = await request.json() as Record<string, unknown>
+          const reader = request.body?.getReader()
+
+          if (!reader) {
+            return json({ error: 'Invalid JSON body' }, 400, cors)
+          }
+
+          const chunks: Uint8Array[] = []
+          let totalBytes = 0
+
+          while (true) {
+            const { done, value } = await reader.read()
+
+            if (done) break
+
+            totalBytes += value.byteLength
+
+            if (totalBytes > maxBodyBytes) {
+              await reader.cancel().catch(() => undefined)
+              return json(
+                { error: 'Request body is too large' },
+                413,
+                cors
+              )
+            }
+
+            chunks.push(value)
+          }
+
+          const bytes = new Uint8Array(totalBytes)
+          let offset = 0
+
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset)
+            offset += chunk.byteLength
+          }
+
+          const parsed: unknown = JSON.parse(
+            new TextDecoder().decode(bytes)
+          )
+
+          if (
+            typeof parsed !== 'object' ||
+            parsed === null ||
+            Array.isArray(parsed)
+          ) {
+            return json({ error: 'Invalid JSON body' }, 400, cors)
+          }
+
+          body = parsed as Record<string, unknown>
         } catch {
           return json({ error: 'Invalid JSON body' }, 400, cors)
         }
