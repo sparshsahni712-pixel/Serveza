@@ -667,7 +667,7 @@ if (publicOrderTrackingMatch) {
               status: 500,
             }
           }
-          
+          const order = insertedOrders[0]
 
           for (const item of orderLines) {
             await tx`
