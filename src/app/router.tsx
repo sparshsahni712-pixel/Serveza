@@ -31,11 +31,12 @@ const appRoute = (c: AppConfig): RouteObject => ({
   path: c.base,
   element: <AppShell config={c} />,
   children: [
-    { index: true, element: <SectionPage /> },
-    { path: ':section', element: <SectionPage /> },
-  ],
-})
-
+  { index: true, element: <SectionPage /> },
+  { path: ':section', element: <SectionPage /> },
+  ...(c.key === 'admin'
+    ? [{ path: 'branches', element: <BranchesPage /> }]
+    : []),
+],
 export const router = createBrowserRouter([
   {
     element: <MarketingLayout />,
