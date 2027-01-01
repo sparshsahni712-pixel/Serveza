@@ -21,7 +21,11 @@ export function BranchesPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-
+const [editingBranch, setEditingBranch] = useState<Branch | null>(null)
+const [editName, setEditName] = useState('')
+const [editCode, setEditCode] = useState('')
+const [editAddress, setEditAddress] = useState('')
+const [editPhone, setEditPhone] = useState('')
   const loadBranches = async () => {
     if (!restaurantId) {
       setError('Restaurant workspace not found. Please sign in again.')
