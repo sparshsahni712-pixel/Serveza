@@ -235,7 +235,80 @@ const [editPhone, setEditPhone] = useState('')
 
       {error && <p role="alert" className="text-sm text-terracotta">{error}</p>}
       {message && <p role="status" className="text-sm text-green-700">{message}</p>}
+      {editingBranch && (
+        <form
+          onSubmit={e => {
+            e.preventDefault()
+            void saveBranch()
+          }}
+          className="max-w-xl space-y-4 rounded-card border border-sand p-5"
+        >
+          <h2 className="text-xl">Edit branch</h2>
 
+          <label className="block text-sm">
+            Branch name
+            <input
+              className="mt-1 w-full rounded-card border border-sand p-3"
+              value={editName}
+              onChange={e => setEditName(e.target.value)}
+              minLength={2}
+              maxLength={100}
+              required
+            />
+          </label>
+
+          <label className="block text-sm">
+            Branch code
+            <input
+              className="mt-1 w-full rounded-card border border-sand p-3 uppercase"
+              value={editCode}
+              onChange={e => setEditCode(e.target.value.toUpperCase())}
+              minLength={2}
+              maxLength={20}
+              pattern="[A-Z0-9_-]+"
+              required
+            />
+          </label>
+
+          <label className="block text-sm">
+            Address
+            <input
+              className="mt-1 w-full rounded-card border border-sand p-3"
+              value={editAddress}
+              onChange={e => setEditAddress(e.target.value)}
+              maxLength={500}
+            />
+          </label>
+
+          <label className="block text-sm">
+            Phone
+            <input
+              className="mt-1 w-full rounded-card border border-sand p-3"
+              value={editPhone}
+              onChange={e => setEditPhone(e.target.value)}
+              maxLength={30}
+            />
+          </label>
+
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="rounded-card bg-charcoal px-5 py-3 text-white disabled:opacity-50"
+            >
+              {loading ? 'Saving...' : 'Save changes'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEditingBranch(null)}
+              className="rounded-card border border-sand px-5 py-3"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
       <section className="space-y-3">
         <h2 className="text-xl">Your branches</h2>
 
