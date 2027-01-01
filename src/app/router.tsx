@@ -37,6 +37,8 @@ const appRoute = (c: AppConfig): RouteObject => ({
     ? [{ path: 'branches', element: <BranchesPage /> }]
     : []),
 ],
+  ],
+})
 export const router = createBrowserRouter([
   {
     element: <MarketingLayout />,
