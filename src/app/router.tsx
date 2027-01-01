@@ -25,6 +25,7 @@ import { WaiterHome } from '../features/waiter/WaiterHome'
 import { CustomerProfilePage } from '../features/orders/CustomerProfilePage'
 import { CustomerMenuPage } from '../features/orders/CustomerMenuPage'
 import { BranchAuthorizationTestPage } from '../features/dashboard/BranchAuthorizationTestPage'
+import { BranchesPage } from '../features/dashboard/BranchesPage'
 
 const appRoute = (c: AppConfig): RouteObject => ({
   path: c.base,
