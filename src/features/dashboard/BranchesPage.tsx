@@ -126,7 +126,47 @@ const [editPhone, setEditPhone] = useState('')
       setError(err instanceof Error ? err.message : 'Branch update failed')
     }
   }
+  const saveBranch = async () => {
+    if (!editingBranch) return
 
+    setError('')
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const response = await fetch(
+        new URL(`/api/tenant/branches/${editingBranch.id}`, API_BASE_URL),
+        {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId,
+          },
+          body: JSON.stringify({
+            name: editName,
+            code: editCode,
+            address: editAddress,
+            phone: editPhone,
+          }),
+        },
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not update branch')
+      }
+
+      setEditingBranch(null)
+      setMessage('Branch details updated successfully.')
+      await loadBranches()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Branch update failed')
+    } finally {
+      setLoading(false)
+    }
+  }
   return (
     <div className="space-y-6">
       <div>
