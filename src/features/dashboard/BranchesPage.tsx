@@ -254,7 +254,21 @@ const [editPhone, setEditPhone] = useState('')
                     Status: <strong>{branch.status}</strong>
                   </p>
                 </div>
-
+<button
+  type="button"
+  onClick={() => {
+    setEditingBranch(branch)
+    setEditName(branch.name)
+    setEditCode(branch.code)
+    setEditAddress(branch.address || '')
+    setEditPhone(branch.phone || '')
+    setError('')
+    setMessage('')
+  }}
+  className="rounded-card border border-sand px-4 py-2 text-sm"
+>
+  Edit
+</button>
                 <button
                   type="button"
                   onClick={() => void toggleStatus(branch)}
