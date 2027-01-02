@@ -1279,32 +1279,49 @@ if (publicOrderTrackingMatch) {
           },
           async (tx) => {
             return await tx`
-              select
-                rm.id as membership_id,
-                u.id as user_id,
-                u.name,
-                u.email,
-                rm.status,
-                rm.joined_at,
-                coalesce(
-                  array_agg(distinct r.name)
-                    filter (where r.name is not null),
-                  ARRAY[]::text[]
-                ) as roles
-              from restaurant_memberships rm
-              inner join "user" u
-                on u.id = rm.user_id
-              left join membership_roles mr
-                on mr.membership_id = rm.id
-                and mr.restaurant_id = rm.restaurant_id
-              left join roles r
-                on r.id = mr.role_id
-                and r.restaurant_id = mr.restaurant_id
-              where rm.restaurant_id = ${restaurantId}::uuid
-              group by rm.id, u.id, u.name, u.email
-              order by rm.joined_at asc
-              limit 100
-            `
+  select
+    rm.id as membership_id,
+    u.id as user_id,
+    u.name,
+    u.email,
+    rm.status,
+    rm.joined_at,
+    coalesce(
+      array_agg(distinct r.name)
+        filter (where r.name is not null),
+      ARRAY[]::text[]
+    ) as roles,
+    coalesce(
+      json_agg(
+        distinct jsonb_build_object(
+          'id', b.id,
+          'name', b.name,
+          'code', b.code,
+          'status', b.status
+        )
+      ) filter (where b.id is not null),
+      '[]'::json
+    ) as branches
+  from restaurant_memberships rm
+  inner join "user" u
+    on u.id = rm.user_id
+  left join membership_roles mr
+    on mr.membership_id = rm.id
+    and mr.restaurant_id = rm.restaurant_id
+  left join roles r
+    on r.id = mr.role_id
+    and r.restaurant_id = mr.restaurant_id
+  left join branch_memberships bm
+    on bm.membership_id = rm.id
+    and bm.restaurant_id = rm.restaurant_id
+  left join branches b
+    on b.id = bm.branch_id
+    and b.restaurant_id = bm.restaurant_id
+  where rm.restaurant_id = ${restaurantId}::uuid
+  group by rm.id, u.id, u.name, u.email
+  order by rm.joined_at asc
+  limit 100
+`
           },
         )
 
