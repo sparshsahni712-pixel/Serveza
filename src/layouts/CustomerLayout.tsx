@@ -84,6 +84,7 @@ const [trackingError, setTrackingError] = useState('')
     address: '',
     notes: '',
   })
+  const [paymentMethod, setPaymentMethod] = useState<'cash'>('cash')
 useEffect(() => {
   let cancelled = false
 
