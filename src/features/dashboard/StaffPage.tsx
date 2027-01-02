@@ -73,7 +73,44 @@ const [staffLoading, setStaffLoading] = useState(false)
       setError(err instanceof Error ? err.message : 'Could not load staff')
     }
   }
+  const loadStaff = async () => {
+    if (!restaurantId) return
 
+    setStaffLoading(true)
+
+    try {
+      const [membersResponse, branchesResponse] = await Promise.all([
+        fetch(new URL('/api/tenant/members', API_BASE_URL), {
+          credentials: 'include',
+          headers: { 'X-Restaurant-Id': restaurantId },
+        }),
+        fetch(new URL('/api/tenant/branches', API_BASE_URL), {
+          credentials: 'include',
+          headers: { 'X-Restaurant-Id': restaurantId },
+        }),
+      ])
+
+      const [membersData, branchesData] = await Promise.all([
+        membersResponse.json(),
+        branchesResponse.json(),
+      ])
+
+      if (!membersResponse.ok) {
+        throw new Error(membersData.error || 'Could not load staff')
+      }
+
+      if (!branchesResponse.ok) {
+        throw new Error(branchesData.error || 'Could not load branches')
+      }
+
+      setStaffMembers(membersData.members || [])
+      setBranches(branchesData.branches || [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load staff')
+    } finally {
+      setStaffLoading(false)
+    }
+  }
   useEffect(() => {
     void loadInvitations()
   }, [])
