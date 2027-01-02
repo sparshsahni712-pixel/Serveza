@@ -462,6 +462,7 @@ if (publicOrderTrackingMatch) {
                 delivery_address,
                 notes,
                 order_type
+                payment_method
               from orders
               where restaurant_id = ${restaurantId}::uuid
                 and idempotency_key = ${idempotencyKey}::uuid
