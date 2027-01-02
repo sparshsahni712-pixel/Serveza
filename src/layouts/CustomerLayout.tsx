@@ -628,9 +628,22 @@ setCustomer({
           </div>
           </div>
 
-          <p className="text-xs text-taupe">
-            Your order will be sent to the restaurant. Online payment is not integrated yet.
-          </p>
+                    <div className="rounded-card border border-sand bg-white p-3">
+            <p className="text-sm font-semibold">Payment method</p>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="paymentMethod"
+                value="cash"
+                checked={paymentMethod === 'cash'}
+                onChange={() => setPaymentMethod('cash')}
+              />
+              Cash — pay at the restaurant or on delivery
+            </label>
+            <p className="mt-2 text-xs text-taupe">
+              Online payment will be available after payment gateway integration.
+            </p>
+          </div>
 
           <div className="flex gap-3">
             <Button
