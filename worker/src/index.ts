@@ -491,6 +491,7 @@ if (publicOrderTrackingMatch) {
               savedOrder.customer_name === customerName &&
               savedOrder.customer_phone === customerPhone &&
               savedOrder.order_type === orderType &&
+              savedOrder.payment_method === paymentMethod &&
               savedOrder.delivery_address === expectedAddress &&
               savedOrder.notes === expectedNotes &&
               savedItems.length === requestedItems.length &&
