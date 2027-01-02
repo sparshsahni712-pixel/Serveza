@@ -711,6 +711,7 @@ if (publicOrderTrackingMatch) {
               ${discountAmount},
               ${totalAmount},
               ${taxEnabled},
+              ${paymentMethod},
               ${taxEnabled ? taxRate : 0},
               ${taxInclusive},
               ${idempotencyKey}::uuid
