@@ -11,6 +11,28 @@ type Invitation = {
   expires_at: string
   created_at: string
 }
+type StaffMember = {
+  membership_id: string
+  user_id: string
+  name: string
+  email: string
+  status: string
+  joined_at: string | null
+  roles: string[]
+  branches: {
+    id: string
+    name: string
+    code: string
+    status: string
+  }[]
+}
+
+type Branch = {
+  id: string
+  name: string
+  code: string
+  status: string
+}
 
 export function StaffPage() {
   const [email, setEmail] = useState('')
