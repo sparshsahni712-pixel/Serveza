@@ -148,7 +148,43 @@ const [staffLoading, setStaffLoading] = useState(false)
       if (!response.ok) {
         throw new Error(data.error || 'Invitation could not be created')
       }
+  const assignBranch = async (
+    member: StaffMember,
+    branchId: string,
+    isAssigned: boolean,
+  ) => {
+    setError('')
+    setMessage('')
 
+    try {
+      const response = await fetch(
+        new URL(
+          `/api/tenant/members/${member.membership_id}/branches`,
+          API_BASE_URL,
+        ),
+        {
+          method: isAssigned ? 'DELETE' : 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Restaurant-Id': restaurantId,
+          },
+          body: JSON.stringify({ branchId }),
+        },
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Branch assignment failed')
+      }
+
+      setMessage('Branch assignment updated.')
+      await loadStaff()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Branch assignment failed')
+    }
+  }
       setInviteToken(data.inviteToken)
       setMessage('Invitation created. Copy the token and share it securely with the staff member.')
       setEmail('')
