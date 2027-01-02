@@ -686,6 +686,7 @@ if (publicOrderTrackingMatch) {
               customer_phone,
               delivery_address,
               notes,
+              payment_method,
                             subtotal,
               tax_amount,
               discount_amount,
