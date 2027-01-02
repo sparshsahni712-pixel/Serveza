@@ -705,7 +705,6 @@ if (publicOrderTrackingMatch) {
               ${customerName},
               ${customerPhone},
               ${orderType === 'delivery' ? deliveryAddress : null},
-                            ${orderType === 'delivery' ? deliveryAddress : null},
               ${notes || null},
               ${paymentMethod},
               ${subtotal},
