@@ -1,3 +1,4 @@
+
 -- Serveza Phase 3: Order payment foundation
 
 ALTER TABLE public.orders
@@ -13,8 +14,10 @@ ALTER TABLE public.orders
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
+    SELECT 1
+    FROM pg_constraint
     WHERE conname = 'orders_payment_method_check'
+      AND conrelid = 'public.orders'::regclass
   ) THEN
     ALTER TABLE public.orders
       ADD CONSTRAINT orders_payment_method_check
@@ -22,8 +25,10 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
+    SELECT 1
+    FROM pg_constraint
     WHERE conname = 'orders_payment_status_check'
+      AND conrelid = 'public.orders'::regclass
   ) THEN
     ALTER TABLE public.orders
       ADD CONSTRAINT orders_payment_status_check
