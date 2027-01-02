@@ -256,6 +256,7 @@ const displayTotal = taxSettings.tax_enabled && !taxSettings.tax_inclusive
             deliveryAddress: customer.address.trim(),
             notes: customer.notes.trim(),
             orderType: type,
+            paymentMethod,
             idempotencyKey,
             items: lines.map(line => ({
               menuItemId: line.key,
