@@ -1518,6 +1518,150 @@ if (publicOrderTrackingMatch) {
         }, 200, cors)
       }
       
+      // Assign or remove a branch from a restaurant member
+      const memberBranchMatch = url.pathname.match(
+        /^\/api\/tenant\/members\/([0-9a-f-]{36})\/branches$/i
+      )
+
+      if (memberBranchMatch) {
+        if (!['POST', 'DELETE'].includes(request.method)) {
+          return json({ error: 'Method not allowed' }, 405, cors)
+        }
+
+        const session = await auth.api.getSession({
+          headers: request.headers,
+        })
+
+        const userId = session?.user?.id
+
+        if (!userId) {
+          return json({ error: 'Authentication required' }, 401, cors)
+        }
+
+        const membershipId = memberBranchMatch[1]
+        const restaurantId =
+          request.headers.get('X-Restaurant-Id') ?? ''
+
+        const UUID_PATTERN =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+        if (!UUID_PATTERN.test(membershipId)) {
+          return json({ error: 'Invalid membership ID' }, 400, cors)
+        }
+
+        const rawBody = await request.text()
+
+        if (rawBody.length > 4096) {
+          return json({ error: 'Request body is too large' }, 413, cors)
+        }
+
+        let body: unknown
+
+        try {
+          body = JSON.parse(rawBody)
+        } catch {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        if (!body || typeof body !== 'object') {
+          return json({ error: 'Valid JSON is required' }, 400, cors)
+        }
+
+        const branchId = (body as { branchId?: unknown }).branchId
+
+        if (
+          typeof branchId !== 'string' ||
+          !UUID_PATTERN.test(branchId)
+        ) {
+          return json({ error: 'Valid branch ID is required' }, 400, cors)
+        }
+
+        const result = await withRestaurantPermission(
+          {
+            sql: dbSql,
+            userId,
+            restaurantId,
+            permission: 'member.manage',
+          },
+          async (tx) => {
+            const targetMember = await tx`
+              select id
+              from restaurant_memberships
+              where id = ${membershipId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+                and status = 'active'
+              limit 1
+            `
+
+            if (targetMember.length === 0) {
+              return { error: 'Active member not found' as const }
+            }
+
+            const targetBranch = await tx`
+              select id, name, code, status
+              from branches
+              where id = ${branchId}::uuid
+                and restaurant_id = ${restaurantId}::uuid
+                and status = 'active'
+              limit 1
+            `
+
+            if (targetBranch.length === 0) {
+              return { error: 'Active branch not found' as const }
+            }
+
+            if (request.method === 'POST') {
+              const assigned = await tx`
+                insert into branch_memberships
+                  (id, restaurant_id, branch_id, membership_id)
+                values (
+                  ${crypto.randomUUID()}::uuid,
+                  ${restaurantId}::uuid,
+                  ${branchId}::uuid,
+                  ${membershipId}::uuid
+                )
+                on conflict do nothing
+                returning id
+              `
+
+              return {
+                action: 'assigned' as const,
+                alreadyAssigned: assigned.length === 0,
+                branch: targetBranch[0],
+              }
+            }
+
+            const removed = await tx`
+              delete from branch_memberships
+              where restaurant_id = ${restaurantId}::uuid
+                and branch_id = ${branchId}::uuid
+                and membership_id = ${membershipId}::uuid
+              returning id
+            `
+
+            return {
+              action: 'removed' as const,
+              notAssigned: removed.length === 0,
+              branch: targetBranch[0],
+            }
+          }
+        )
+
+        if (!result.ok) {
+          return json({ error: result.error }, result.status, cors)
+        }
+
+        if ('error' in result.value) {
+          return json({ error: result.value.error }, 404, cors)
+        }
+
+        return json({
+          success: true,
+          ...result.value,
+        }, 200, cors)
+      }
+      
+      
       // Create custom restaurant role API
       if (
         url.pathname === '/api/tenant/roles' &&
