@@ -347,7 +347,14 @@ if (publicOrderTrackingMatch) {
           typeof body.notes === 'string'
             ? body.notes.trim()
             : ''
+        const paymentMethod =
+          typeof body.paymentMethod === 'string'
+            ? body.paymentMethod
+            : 'cash'
 
+        if (!['cash', 'online'].includes(paymentMethod)) {
+          return json({ error: 'Invalid payment method' }, 400, cors)
+        }
         const orderTypeMap: Record<string, string> = {
           'Dine-in': 'dine_in',
           'Takeaway': 'takeaway',
