@@ -309,9 +309,11 @@ export function StaffPage() {
                   Status: {member.status}
                 </p>
                 <p className="text-xs text-taupe">
-                  Roles: {member.roles?.length
-                    ? member.roles.join(', ')
-                    : 'No roles assigned'}
+                  Roles: {Array.isArray(member.roles)
+  ? member.roles.join(', ') || 'No roles assigned'
+  : typeof member.roles === 'string'
+    ? member.roles
+    : 'No roles assigned'}
                 </p>
               </div>
 
