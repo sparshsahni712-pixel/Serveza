@@ -113,6 +113,7 @@ const [staffLoading, setStaffLoading] = useState(false)
   }
   useEffect(() => {
     void loadInvitations()
+    void loadStaff()
   }, [])
 
   const createInvitation = async (event: React.FormEvent<HTMLFormElement>) => {
