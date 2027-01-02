@@ -461,7 +461,7 @@ if (publicOrderTrackingMatch) {
                 customer_phone,
                 delivery_address,
                 notes,
-                order_type
+                order_type,
                 payment_method
               from orders
               where restaurant_id = ${restaurantId}::uuid
